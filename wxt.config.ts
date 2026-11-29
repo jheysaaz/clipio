@@ -6,11 +6,15 @@ import fs from "node:fs/promises";
 import path from "node:path";
 
 /**
- * WXT loads this config before it reads any .env files. Reading the token at
- * module scope would miss a token supplied in .env, so callers below resolve it
- * only after WXT has populated process.env.
+ * WXT loads this config before it reads any .env files. Capture the shell value
+ * first: an explicitly empty SENTRY_AUTH_TOKEN (the gate's way of disabling
+ * Sentry) must stay disabled even though WXT then repopulates it from .env.
  */
+const shellSentryToken = process.env.SENTRY_AUTH_TOKEN;
+
 function sentryAuthToken(): string | undefined {
+  if (shellSentryToken === "") return undefined;
+  // With no shell value, .env is the intended source — resolve it lazily.
   return process.env.SENTRY_AUTH_TOKEN || undefined;
 }
 
