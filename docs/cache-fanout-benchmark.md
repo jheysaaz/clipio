@@ -61,3 +61,9 @@ only broadcast is a numeric version key.
   payload into IndexedDB.
 - An editable added later by an SPA is picked up by a `focusin` listener; no
   MutationObserver is needed.
+- Diagnostics has **Refresh content cache** in its own explained section,
+  separated from the snapshot actions. It sends `cache:refresh` to the
+  background, which re-reads the authoritative library through the same
+  writer as the automatic sync refresh and republishes the payload. A failure
+  rejects the message, so the button reports it instead of claiming success
+  over a stale cache.

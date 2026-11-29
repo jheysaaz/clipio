@@ -222,14 +222,22 @@ const posix = (p) => p.split(sep).join("/");
  * bytes, the background entry 1,121, the content script 870 and the shared
  * chunks 979; the popup and options entries stay below their budgets. All
  * sizes were measured twice from clean builds and did not vary.
+ *
+ * Raised for the Diagnostics cache-refresh section: a sender-checked message,
+ * the shared writer in the background, a strict publish path that surfaces a
+ * failed write, its own labelled section with a separator, and the
+ * English/Spanish strings. The aggregate grows 1,514 bytes, the background
+ * entry 188, the content script 30 and the shared chunks 1,296; the popup and
+ * options entries stay below their budgets. All sizes were measured twice from
+ * clean builds and did not vary.
  */
 const BUDGETS = [
-  { name: "all JavaScript", pattern: "**/*.js", maxBytes: 2_945_166 },
-  { name: "background entry", pattern: "background.js", maxBytes: 228_378 },
+  { name: "all JavaScript", pattern: "**/*.js", maxBytes: 2_946_680 },
+  { name: "background entry", pattern: "background.js", maxBytes: 228_566 },
   {
     name: "content script entry",
     pattern: "content-scripts/content.js",
-    maxBytes: 921_382,
+    maxBytes: 921_412,
   },
   {
     name: "popup entry chunk",
@@ -246,7 +254,7 @@ const BUDGETS = [
     // change: a rename must not be a way around the budget.
     name: "all shared chunks",
     pattern: "chunks/*.js",
-    maxBytes: 1_795_406,
+    maxBytes: 1_796_702,
   },
 ];
 

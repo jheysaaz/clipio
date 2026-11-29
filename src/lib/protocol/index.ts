@@ -63,6 +63,12 @@ export const MESSAGE = {
   SENTRY_RELAY: "sentry:relay",
   /** Options page → background: open the popup on one specific snippet. */
   POPUP_SNIPPET: "popup:open-snippet",
+  /**
+   * Options page → background: re-read the library and republish the cache.
+   * A troubleshooting action in Diagnostics; it uses the same writer as the
+   * automatic sync refresh, so the manual path cannot drift from it.
+   */
+  CACHE_REFRESH: "cache:refresh",
 } as const;
 
 // ---------------------------------------------------------------------------
@@ -97,6 +103,9 @@ export type ContentCacheResponse = {
   version: number;
 };
 
+/** How many snippets were republished to the content cache. */
+export type CacheRefreshResponse = { count: number };
+
 /**
  * The protocol map.
  *
@@ -111,6 +120,7 @@ export type ClipioProtocol = {
   [MESSAGE.SENTRY_TEST]: () => void;
   [MESSAGE.SENTRY_RELAY]: (data: SentryRelayPayload) => SentryRelayResponse;
   [MESSAGE.POPUP_SNIPPET]: (data: PopupSnippetPayload) => { ok: true };
+  [MESSAGE.CACHE_REFRESH]: () => CacheRefreshResponse;
 };
 
 export type MessageType = keyof ClipioProtocol;

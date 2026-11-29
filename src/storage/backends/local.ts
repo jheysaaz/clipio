@@ -60,20 +60,30 @@ export class LocalBackend implements StorageBackend {
  * Always called after every snippet write so the content script always has
  * an up-to-date list without needing to communicate with the popup.
  */
+export async function publishContentCache(snippets: Snippet[]): Promise<void> {
+  // Chrome broadcasts every storage.local write to every extension context,
+  // so putting the whole library there makes N open tabs parse and deep-
+  // compare it on every edit. The payload lives in a dedicated IndexedDB
+  // database instead; only a tiny version is broadcast. DB first, then
+  // version: a reader that observes the new version always observes the
+  // matching data. saveContentCache rejects on failure, so the version never
+  // advances without its payload.
+  await saveContentCache(snippets);
+  const version = await cachedSnippetsVersionItem.getValue();
+  await cachedSnippetsVersionItem.setValue(version + 1);
+}
+
+/**
+ * Best-effort writer for ordinary snippet writes. A cache failure must not
+ * fail the user's edit, so it is logged here. Callers that need to know whether
+ * the cache was actually refreshed (the Diagnostics button) use
+ * publishContentCache directly and receive the rejection.
+ */
 export async function updateContentScriptCache(
   snippets: Snippet[]
 ): Promise<void> {
   try {
-    // Chrome broadcasts every storage.local write to every extension context,
-    // so putting the whole library there makes N open tabs parse and deep-
-    // compare it on every edit. The payload lives in a dedicated IndexedDB
-    // database instead; only a tiny version is broadcast. DB first, then
-    // version: a reader that observes the new version always observes the
-    // matching data. saveContentCache rejects on failure, so the version never
-    // advances without its payload.
-    await saveContentCache(snippets);
-    const version = await cachedSnippetsVersionItem.getValue();
-    await cachedSnippetsVersionItem.setValue(version + 1);
+    await publishContentCache(snippets);
   } catch (error) {
     console.error("[Clipio] Failed to update content script cache:", error);
     captureError(error, { action: "local.updateCache" });

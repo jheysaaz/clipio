@@ -467,6 +467,15 @@ options:
       tabQueryError: "Falló la consulta de pestañas: $1"
       warningsHeading: No se pudieron leer algunas fuentes
       privacyNote: Los informes ocultan el texto escrito, las URL de las páginas, las claves de API y los valores opacos largos.
+    cache:
+      title: Caché de contenido
+      description: Vuelve a leer tu biblioteca y la publica en las pestañas abiertas. Solo cargan la caché las pestañas en las que escribes.
+      refreshCache: Actualizar caché de contenido
+      refreshingCache: Actualizando caché…
+      cacheRefreshed:
+        1: Caché actualizada con 1 fragmento
+        n: Caché actualizada con $1 fragmentos
+      cacheRefreshFailed: No se pudo actualizar la caché de contenido. Inténtalo de nuevo.
 
 importWizard:
   progress: Progreso de la importación

@@ -467,6 +467,15 @@ options:
       tabQueryError: "Tab query failed: $1"
       warningsHeading: Some sources could not be read
       privacyNote: Reports redact typed text, page URLs, API keys and long opaque values.
+    cache:
+      title: Content cache
+      description: Re-read your library and republish it to open tabs. Only tabs where you are typing load the cache.
+      refreshCache: Refresh content cache
+      refreshingCache: Refreshing cache…
+      cacheRefreshed:
+        1: Cache refreshed with 1 snippet
+        n: Cache refreshed with $1 snippets
+      cacheRefreshFailed: Couldn't refresh the content cache. Please try again.
 
 importWizard:
   progress: Import progress

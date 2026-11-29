@@ -3,7 +3,11 @@
  */
 
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import { LocalBackend, updateContentScriptCache } from "./local";
+import {
+  LocalBackend,
+  publishContentCache,
+  updateContentScriptCache,
+} from "./local";
 import { resetBrowserMocks } from "../../../tests/mocks/browser";
 import type { Snippet } from "@/types";
 
@@ -270,5 +274,36 @@ describe("updateContentScriptCache", () => {
 
     expect(mockCacheVersion.setValue).not.toHaveBeenCalled();
     spy.mockRestore();
+  });
+});
+
+// ── publishContentCache ────────────────────────────────────────────────────
+
+describe("publishContentCache", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("publishes the payload and advances the version", async () => {
+    mockSaveContentCache.mockResolvedValue(undefined);
+    mockCacheVersion.getValue.mockResolvedValue(9);
+    mockCacheVersion.setValue.mockResolvedValue(undefined);
+
+    await publishContentCache([makeSnippet()]);
+
+    expect(mockSaveContentCache).toHaveBeenCalledOnce();
+    expect(mockCacheVersion.setValue).toHaveBeenCalledWith(10);
+  });
+
+  it("rejects and leaves the version alone when the payload cannot be written", async () => {
+    // The Diagnostics button relies on this rejection: swallowing it would
+    // report a successful refresh over the old cache.
+    const failure = new Error("IDB unavailable");
+    mockSaveContentCache.mockRejectedValue(failure);
+    mockCacheVersion.getValue.mockResolvedValue(9);
+
+    await expect(publishContentCache([])).rejects.toBe(failure);
+
+    expect(mockCacheVersion.setValue).not.toHaveBeenCalled();
   });
 });

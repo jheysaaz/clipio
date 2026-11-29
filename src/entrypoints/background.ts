@@ -23,7 +23,10 @@ import { i18n } from "#i18n";
 import { buildUninstallUrl } from "@/lib/uninstall-url";
 import { MESSAGE, MediaNotFoundError, onMessageFromSelf } from "@/lib/protocol";
 import { getMedia } from "@/storage/backends/media";
-import { updateContentScriptCache } from "@/storage/backends/local";
+import {
+  publishContentCache,
+  updateContentScriptCache,
+} from "@/storage/backends/local";
 import { readContentCache } from "@/storage/backends/content-cache";
 import type { Snippet } from "@/types";
 import { storageManager } from "@/storage";
@@ -601,13 +604,28 @@ export default defineBackground(() => {
    */
   let cacheRefreshTimer: ReturnType<typeof setTimeout> | null = null;
 
+  /**
+   * Re-read the authoritative library and republish the cache.
+   *
+   * Shared by the automatic sync watcher and the Diagnostics button so a manual
+   * refresh cannot drift from the path every snippet edit already takes. It
+   * throws on failure; callers decide whether to swallow or surface it.
+   * The automatic path keeps the best-effort writer; the manual button passes
+   * the strict one so a failed write cannot be announced as a success.
+   */
+  async function writeContentCache(
+    event: string,
+    publish: (snippets: Snippet[]) => Promise<void> = updateContentScriptCache
+  ): Promise<number> {
+    const snippets = await storageManager.getSnippets();
+    await publish(snippets);
+    debugLog("storage", event, { count: snippets.length }).catch(() => {});
+    return snippets.length;
+  }
+
   async function refreshContentScriptCacheFromSync(): Promise<void> {
     try {
-      const snippets = await storageManager.getSnippets();
-      await updateContentScriptCache(snippets);
-      debugLog("storage", "cache:refreshFromSync", {
-        count: snippets.length,
-      }).catch(() => {});
+      await writeContentCache("cache:refreshFromSync");
     } catch (err) {
       // The cache write is best-effort and must never surface an error; the
       // content script will fall back to whatever it already had.
@@ -615,6 +633,18 @@ export default defineBackground(() => {
       captureError(err, { action: "cacheRefreshFromSync" });
     }
   }
+
+  // Diagnostics → background: refresh on demand without waiting for the sync
+  // debounce. The handler rejects on failure so the button can report it
+  // instead of claiming success over a stale cache.
+  onMessageFromSelf(MESSAGE.CACHE_REFRESH, async () => {
+    return {
+      count: await writeContentCache(
+        "cache:refreshManual",
+        publishContentCache
+      ),
+    };
+  });
 
   function scheduleCacheRefreshFromSync(): void {
     if (cacheRefreshTimer !== null) clearTimeout(cacheRefreshTimer);
