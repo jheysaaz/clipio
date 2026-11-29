@@ -845,7 +845,7 @@ export default function SnippetEditor({
         setIsAddingTag(false);
       }}
       placeholder={i18n.t("snippetDetail.tagPlaceholder")}
-      className="h-6 w-20 px-1.5 py-0 text-ui-micro! border-dashed"
+      className="editor-detail-enter h-6 w-20 px-1.5 py-0 text-ui-micro! border-dashed"
       autoFocus
     />
   ) : (
@@ -860,7 +860,7 @@ export default function SnippetEditor({
         setIsAddingTag(true);
         setTimeout(() => tagInputRef.current?.focus(), 0);
       }}
-      className="h-8 gap-1.5 rounded-md text-ui-micro! font-medium text-muted-foreground hover:text-foreground"
+      className="editor-detail-enter h-8 gap-1.5 rounded-md text-ui-micro! font-medium text-muted-foreground hover:text-foreground"
       title={i18n.t("snippetDetail.addTag")}
       aria-label={i18n.t("snippetDetail.addTag")}
     >
@@ -875,7 +875,7 @@ export default function SnippetEditor({
       role="group"
       aria-label={i18n.t("snippetDetail.tags")}
       data-testid="snippet-tags"
-      className="relative flex min-w-0 flex-1 flex-nowrap items-center gap-1.5 overflow-hidden"
+      className="editor-detail-enter relative flex min-w-0 flex-1 flex-nowrap items-center gap-1.5 overflow-hidden"
     >
       {shownTags.map((tag) => (
         <Badge
@@ -1229,7 +1229,7 @@ export default function SnippetEditor({
             placeholder={i18n.t("snippetEditor.namePlaceholder")}
             aria-label={i18n.t("snippetEditor.name")}
             autoFocus={isDraft}
-            className="h-8 min-w-0 flex-1 overflow-hidden border-0 bg-transparent px-0 text-base! font-medium! leading-[1.3] text-ellipsis whitespace-nowrap outline-none transition-colors focus-visible:border-0 focus-visible:text-clip focus-visible:ring-0 placeholder:text-muted-foreground"
+            className="editor-detail-enter h-8 min-w-0 flex-1 overflow-hidden border-0 bg-transparent px-0 text-base! font-medium! leading-[1.3] text-ellipsis whitespace-nowrap outline-none transition-colors focus-visible:border-0 focus-visible:text-clip focus-visible:ring-0 placeholder:text-muted-foreground"
           />
           <div className="relative max-w-[45%] shrink-0">
             <Label className="sr-only" htmlFor="snippet-shortcut">
@@ -1243,12 +1243,15 @@ export default function SnippetEditor({
               placeholder={i18n.t("snippetEditor.shortcutPlaceholder")}
               aria-label={i18n.t("snippetEditor.shortcut")}
               title={shortcutError || i18n.t("snippetEditor.shortcutTip")}
-              className="h-8 w-auto min-w-[9ch] max-w-full shrink-0 overflow-hidden rounded-none border-0 bg-transparent px-0 text-left font-mono text-xs! text-ellipsis whitespace-nowrap shadow-none outline-none transition-colors [field-sizing:content] focus-visible:ring-0 placeholder:text-muted-foreground"
+              className="editor-detail-enter h-8 w-auto min-w-[9ch] max-w-full shrink-0 overflow-hidden rounded-none border-0 bg-transparent px-0 text-left font-mono text-xs! text-ellipsis whitespace-nowrap shadow-none outline-none transition-colors [field-sizing:content] focus-visible:ring-0 placeholder:text-muted-foreground"
             />
           </div>
         </div>
 
-        <div className="min-h-0 flex-1" data-testid="snippet-content-editor">
+        <div
+          className="editor-detail-enter min-h-0 flex-1"
+          data-testid="snippet-content-editor"
+        >
           <RichTextEditor
             ref={editorRef}
             value={fields.content}
@@ -1269,7 +1272,10 @@ export default function SnippetEditor({
       >
         {tagAddControl}
         {tagEditor}
-        <div className="ml-auto flex shrink-0 items-center gap-2 whitespace-nowrap text-ui-micro! text-muted-foreground">
+        <div
+          data-testid="snippet-footer-status"
+          className="editor-detail-enter ml-auto flex shrink-0 items-center gap-2 whitespace-nowrap text-ui-micro! text-muted-foreground"
+        >
           {isDraft ? (
             <span
               data-testid="snippet-draft"

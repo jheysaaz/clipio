@@ -265,14 +265,22 @@ const posix = (p) => p.split(sep).join("/");
  * growth is 155 bytes above the pre-fix baseline, still inside the raised
  * budgets above; no budget was reduced.
  *
- * Raised for formatted Save-selection drafts: the background asks the page for
- * selected HTML, converts it with the DOM-free Markdown converter, and falls
- * back to Chrome's plain selection text. The aggregate grows 693 bytes and the
- * shared chunks grow 48 bytes; the two entrypoints grow by 353 and 284 bytes.
- * All sizes were measured twice from clean builds. No budget was reduced.
+ * Raised again for formatted Save-selection drafts and the detail entrance:
+ * the background converts page HTML with the DOM-free Markdown converter, the
+ * content script serialises the live selection over one new message, and the
+ * editor body/footer share a reduced-motion-aware animation. The aggregate grows
+ * 785 bytes over the previous measured build and the two entrypoints grow by
+ * 353 and 284 bytes; all sizes were measured twice from clean builds. No budget
+ * was reduced.
+ *
+ * The entrance was then calmed: one short opacity fade replaces the island's
+ * scale/slide and the staggered body/footer motion, and the footer chrome stays
+ * still while its tags and status fade. The extra class and status test id add
+ * 86 bytes to the aggregate and shared chunks; entries stay at their measured
+ * sizes. Measured twice from clean builds; no budget was reduced.
  */
 const BUDGETS = [
-  { name: "all JavaScript", pattern: "**/*.js", maxBytes: 2_953_358 },
+  { name: "all JavaScript", pattern: "**/*.js", maxBytes: 2_953_536 },
   { name: "background entry", pattern: "background.js", maxBytes: 229_509 },
   {
     name: "content script entry",
@@ -294,7 +302,7 @@ const BUDGETS = [
     // change: a rename must not be a way around the budget.
     name: "all shared chunks",
     pattern: "chunks/*.js",
-    maxBytes: 1_801_545,
+    maxBytes: 1_801_723,
   },
 ];
 

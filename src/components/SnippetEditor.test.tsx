@@ -357,6 +357,31 @@ describe("one editor, two data states", () => {
     expect(screen.getByTestId("snippet-sync-status")).toBeEmptyDOMElement();
   });
 
+  it("uses one quiet fade for changing details without moving the footer bar", () => {
+    renderView();
+
+    // The island's surface and the footer's border stay put. Only the fields,
+    // body, tags and status that actually change get the shared fade.
+    const changing = [
+      screen.getByTestId("snippet-label-input"),
+      screen.getByTestId("snippet-shortcut-input"),
+      screen.getByTestId("snippet-content-editor"),
+      screen.getByTestId("snippet-add-tag"),
+      screen.getByTestId("snippet-tags"),
+      screen.getByTestId("snippet-footer-status"),
+    ];
+    for (const element of changing) {
+      expect(element.className).toContain("editor-detail-enter");
+    }
+
+    expect(screen.getByTestId("snippet-header").className).not.toContain(
+      "editor-detail-enter"
+    );
+    expect(screen.getByTestId("snippet-footer").className).not.toContain(
+      "editor-detail-enter"
+    );
+  });
+
   it("focuses the name when empty header space is clicked", async () => {
     const user = userEvent.setup();
     renderView();

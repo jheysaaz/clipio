@@ -231,6 +231,79 @@ test.describe("Popup (Dashboard)", () => {
     expect(Math.abs(spacing.above - spacing.below)).toBeLessThanOrEqual(1);
   });
 
+  test("uses one quiet fade for detail changes without moving the footer bar", async ({
+    popupPage,
+  }) => {
+    await seedAndReload(popupPage, [
+      makeSnippet({ label: "First", shortcut: ";f", content: "one" }),
+      makeSnippet({ label: "Second", shortcut: ";s", content: "two" }),
+    ]);
+    await expect(popupPage.getByTestId("snippet-content-editor")).toBeVisible();
+
+    const normal = await popupPage.evaluate(() => {
+      const style = (id: string) =>
+        getComputedStyle(document.querySelector('[data-testid="' + id + '"]')!);
+      const ids = [
+        "snippet-label-input",
+        "snippet-shortcut-input",
+        "snippet-content-editor",
+        "snippet-add-tag",
+        "snippet-tags",
+        "snippet-footer-status",
+      ];
+      // Read the rule, not a settled transform: a transform that resolves to
+      // none after 140ms can still move the fields on every frame before that.
+      const keyframes =
+        Array.from(document.styleSheets)
+          .flatMap((sheet) => {
+            try {
+              return Array.from(sheet.cssRules);
+            } catch {
+              return [];
+            }
+          })
+          .map((rule) => rule.cssText)
+          .find((rule) => rule.startsWith("@keyframes editorDetailIn")) ?? "";
+      return {
+        names: ids.map((id) => style(id).animationName),
+        durations: ids.map((id) => parseFloat(style(id).animationDuration)),
+        delays: ids.map((id) => parseFloat(style(id).animationDelay)),
+        header: style("snippet-header").animationName,
+        footer: style("snippet-footer").animationName,
+        keyframes,
+      };
+    });
+    expect(normal.names.every((name) => name === "editorDetailIn")).toBe(true);
+    expect(new Set(normal.durations).size).toBe(1);
+    expect(normal.durations[0]).toBeGreaterThan(0);
+    expect(normal.delays.every((delay) => delay === 0)).toBe(true);
+    expect(normal.header).toBe("none");
+    expect(normal.footer).toBe("none");
+    expect(normal.keyframes).toContain("opacity");
+    expect(normal.keyframes).not.toContain("transform");
+    expect(normal.keyframes).not.toContain("scale");
+    expect(normal.keyframes).not.toContain("translate");
+
+    // Reduced motion must remove the decorative fade without hiding content.
+    await popupPage.emulateMedia({ reducedMotion: "reduce" });
+    await popupPage.reload();
+    await expect(popupPage.getByTestId("snippet-content-editor")).toBeVisible();
+    const reduced = await popupPage.evaluate(() =>
+      [
+        "snippet-label-input",
+        "snippet-shortcut-input",
+        "snippet-content-editor",
+        "snippet-add-tag",
+        "snippet-tags",
+        "snippet-footer-status",
+      ].map((id) => {
+        const element = document.querySelector('[data-testid="' + id + '"]')!;
+        return getComputedStyle(element).animationName;
+      })
+    );
+    expect(reduced.every((name) => name === "none")).toBe(true);
+  });
+
   test("places the caret beside an inline GIF when clicking next to it", async ({
     popupPage,
   }) => {

@@ -70,9 +70,11 @@ added where one already tells the truth.
 The tinted full-width band and the bordered shortcut pill are gone. The name and
 shortcut sit together on a translucent, rounded island that floats over the
 same `bg-background` surface as the body. `backdrop-blur` and a hairline ring
-make it read as a single control island rather than chrome; a short scale/fade
-transition on hover and focus says it is interactive without moving the fields;
-there is no hover shadow. The island is deliberately tight: a 0.25rem bottom
+make it read as a single control island rather than chrome; a short
+background-colour transition on hover and focus says it is interactive without
+moving the fields. There is no hover shadow. When the shown snippet changes, the
+name, shortcut, body, tags and footer status share one short opacity fade; the
+island surface and the footer rule stay still. The island is deliberately tight: a 0.25rem bottom
 margin, 0.375rem horizontal padding and 0.125rem vertical padding keep it a
 surface around the fields rather than a padded card. The title stays a real
 input at 16px/500 with Tailwind's `text-base`/`font-medium`; the Newsreader trial
@@ -108,6 +110,8 @@ script with positive and negative fixtures.
   clamp must express Chrome's cap, not the window.
 - **Use an accent bar or ring for selection.** That adds a second indicator to
   a row that already has `aria-selected`, and competes with the focus ring.
+- **Animate the footer bar itself.** Moving its border and background with the
+  chips read as a flash in the compact popup; only the content on the bar fades.
 - **Keep the tinted header but remove its border.** The tint still reads as
   chrome rather than as the document heading.
 - **Remove the fixed name/shortcut row entirely.** Moving the fields into the

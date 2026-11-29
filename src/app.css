@@ -707,22 +707,10 @@
 /* The document's name and shortcut share one translucent island. It is paint,
    not layout: the inputs keep their hit targets and the island never moves the
    editor body, so a focus transition cannot reflow the popup. */
-@keyframes glassIslandIn {
-  from {
-    opacity: 0;
-    transform: translateY(-0.125rem) scale(0.985);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
 .editor-title-island {
   background: color-mix(in oklab, var(--background) 72%, transparent);
   backdrop-filter: blur(0.75rem);
-  animation: glassIslandIn 180ms ease-out both;
-  transition: background-color 160ms ease-out;
+  transition: background-color 120ms ease-out;
 }
 
 .editor-title-island:hover,
@@ -733,6 +721,31 @@
 .dark .editor-title-island:hover,
 .dark .editor-title-island:focus-within {
   background: color-mix(in oklab, var(--card) 82%, transparent);
+}
+
+/* Every changing detail — the name, shortcut, body, tags and footer status —
+   uses this one quiet fade. The animation guide recommends opacity/transform
+   over layout or paint; in a compact popup, scale, travel and staggered delays
+   read as a flash. Starting at 0.55 opacity instead of 0 keeps the change
+   legible, and no transform means neither the fields nor the footer chrome
+   move. Reduced motion removes the decorative fade outright. */
+@keyframes editorDetailIn {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.editor-detail-enter {
+  animation: editorDetailIn 140ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .editor-detail-enter {
+    animation: none !important;
+  }
 }
 
 /* The editor footer degrades in order: short time, no "Updated", fewer chips
