@@ -139,6 +139,38 @@ test.describe("Popup (Dashboard)", () => {
     });
   });
 
+  test("does not flash the editor skeleton when creating a snippet", async ({
+    popupPage,
+  }) => {
+    await popupPage.evaluate(async () => {
+      const ext = (globalThis as any).chrome ?? (globalThis as any).browser;
+      await ext.storage.sync.clear();
+      await ext.storage.local.set({ cachedSnippets: [], storageMode: "sync" });
+    });
+    await popupPage.reload();
+    await waitForPopupReady(popupPage);
+
+    // Watch before the click: a skeleton frame can be gone before Playwright's
+    // next poll, so an after-the-fact visibility check would prove nothing.
+    await popupPage.evaluate(() => {
+      (globalThis as any).__clipioSkeletonSeen = false;
+      new MutationObserver(() => {
+        if (document.querySelector('[data-testid="editor-skeleton"]')) {
+          (globalThis as any).__clipioSkeletonSeen = true;
+        }
+      }).observe(document.body, { childList: true, subtree: true });
+    });
+
+    await popupPage.getByTestId("add-snippet").click();
+    await expect(popupPage.getByTestId("snippet-label-input")).toBeVisible({
+      timeout: 5_000,
+    });
+
+    expect(
+      await popupPage.evaluate(() => (globalThis as any).__clipioSkeletonSeen)
+    ).toBe(false);
+  });
+
   test("places the caret beside an inline GIF when clicking next to it", async ({
     popupPage,
   }) => {

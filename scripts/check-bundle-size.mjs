@@ -246,9 +246,16 @@ const posix = (p) => p.split(sep).join("/");
  * 922,020 in the content script and 1,801,160 in the shared chunks; the popup
  * and options entries stay below their budgets. All sizes were measured twice
  * from clean builds and did not vary.
+ *
+ * Raised for warming the lazy editor chunk after the popup shell is interactive
+ * and skipping the create-route skeleton. The cached loader, its retry-on-failure
+ * branch and the ready mark add 174 bytes to the aggregate and shared chunks;
+ * the individual entries stay below their existing budgets. The warm create
+ * path drops from roughly 400 ms to roughly 360 ms and no longer commits a
+ * skeleton frame. All sizes were measured twice from clean builds.
  */
 const BUDGETS = [
-  { name: "all JavaScript", pattern: "**/*.js", maxBytes: 2_952_336 },
+  { name: "all JavaScript", pattern: "**/*.js", maxBytes: 2_952_510 },
   { name: "background entry", pattern: "background.js", maxBytes: 229_156 },
   {
     name: "content script entry",
@@ -270,7 +277,7 @@ const BUDGETS = [
     // change: a rename must not be a way around the budget.
     name: "all shared chunks",
     pattern: "chunks/*.js",
-    maxBytes: 1_801_160,
+    maxBytes: 1_801_334,
   },
 ];
 

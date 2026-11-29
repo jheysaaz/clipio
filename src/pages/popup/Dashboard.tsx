@@ -27,7 +27,23 @@ import {
 import { Icon } from "@/components/ui/icon";
 import { InlineAction } from "@/components/ui/inline-action";
 import { Kbd } from "@/components/ui/kbd";
-const SnippetEditor = lazy(() => import("~/components/SnippetEditor"));
+type SnippetEditorModule = typeof import("~/components/SnippetEditor");
+
+let editorImport: Promise<SnippetEditorModule> | null = null;
+
+/** Share one import between the preload and the Suspense boundary. */
+function loadSnippetEditor(): Promise<SnippetEditorModule> {
+  editorImport ??= import("~/components/SnippetEditor").catch(
+    (error: unknown) => {
+      // A failed prefetch must not poison every later attempt to open the editor.
+      editorImport = null;
+      throw error;
+    }
+  );
+  return editorImport;
+}
+
+const SnippetEditor = lazy(loadSnippetEditor);
 import { InlineError } from "@/components/ui/inline-error";
 
 import type { Snippet, SnippetFormData } from "@/types";
@@ -104,6 +120,7 @@ const CONTEXT_MENU_DRAFT_SESSION_KEY = "__clipioContextMenuDraft__";
 /** Browser-side timings used by the popup performance regression test. */
 const POPUP_SHELL_MARK = "clipio:popup-shell";
 const LIBRARY_READY_MARK = "clipio:library-ready";
+const EDITOR_READY_MARK = "clipio:editor-ready";
 
 function mark(name: string): void {
   if (typeof performance !== "undefined" && performance.mark) {
@@ -328,6 +345,14 @@ export default function Dashboard() {
     // library visible as a slow *list*, not a slow *popup*.
     mark(POPUP_SHELL_MARK);
     void initialiseSnippets();
+    // The editor is the only lazy view. Warming it behind the shell keeps the
+    // create route off the network path; the Suspense fallback stays as the
+    // cold-path guarantee for a deep link that beats the prefetch.
+    void loadSnippetEditor()
+      .then(() => mark(EDITOR_READY_MARK))
+      .catch((error) => {
+        captureError(error, { action: "dashboard.preloadEditor" });
+      });
   }, []);
 
   useEffect(() => {
@@ -1243,24 +1268,26 @@ export default function Dashboard() {
           {!deletedSnippet && (isCreating || selectedSnippet) && (
             <Suspense
               fallback={
-                <div
-                  data-testid="editor-skeleton"
-                  role="status"
-                  aria-label={i18n.t("dashboard.loadingSnippets")}
-                  className="flex flex-1 flex-col gap-4 p-4"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <Skeleton className="size-8" />
-                    <Skeleton className="h-8 w-28" />
+                isCreating ? null : (
+                  <div
+                    data-testid="editor-skeleton"
+                    role="status"
+                    aria-label={i18n.t("dashboard.loadingSnippets")}
+                    className="flex flex-1 flex-col gap-4 p-4"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <Skeleton className="size-8" />
+                      <Skeleton className="h-8 w-28" />
+                    </div>
+                    <Skeleton className="h-10 w-2/3" />
+                    <Skeleton className="h-8 w-40" />
+                    <div className="flex flex-1 flex-col gap-2">
+                      <Skeleton className="h-4 w-full" />
+                      <Skeleton className="h-4 w-5/6" />
+                      <Skeleton className="h-4 w-3/4" />
+                    </div>
                   </div>
-                  <Skeleton className="h-10 w-2/3" />
-                  <Skeleton className="h-8 w-40" />
-                  <div className="flex flex-1 flex-col gap-2">
-                    <Skeleton className="h-4 w-full" />
-                    <Skeleton className="h-4 w-5/6" />
-                    <Skeleton className="h-4 w-3/4" />
-                  </div>
-                </div>
+                )
               }
             >
               <SnippetEditor
