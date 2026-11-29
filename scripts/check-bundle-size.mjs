@@ -253,9 +253,15 @@ const posix = (p) => p.split(sep).join("/");
  * the individual entries stay below their existing budgets. The warm create
  * path drops from roughly 400 ms to roughly 360 ms and no longer commits a
  * skeleton frame. All sizes were measured twice from clean builds.
+ *
+ * Raised for the sidebar and create-status repairs: the draft row shares its
+ * virtual header instead of adding a second spacer, snippet rows are centred in
+ * their stride, and an incomplete create draft no longer claims Saving. The
+ * aggregate and shared chunks grow 163 bytes; the individual entries stay below
+ * their existing budgets. All sizes were measured twice from clean builds.
  */
 const BUDGETS = [
-  { name: "all JavaScript", pattern: "**/*.js", maxBytes: 2_952_510 },
+  { name: "all JavaScript", pattern: "**/*.js", maxBytes: 2_952_673 },
   { name: "background entry", pattern: "background.js", maxBytes: 229_156 },
   {
     name: "content script entry",
@@ -277,7 +283,7 @@ const BUDGETS = [
     // change: a rename must not be a way around the budget.
     name: "all shared chunks",
     pattern: "chunks/*.js",
-    maxBytes: 1_801_334,
+    maxBytes: 1_801_497,
   },
 ];
 

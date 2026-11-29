@@ -353,6 +353,18 @@ export function watchWriteQueueStatus(): () => void {
   };
 }
 
+/**
+ * Stop claiming Saving for a draft that has no queued write behind it.
+ *
+ * An incomplete create draft is still worth keeping for recovery, but nothing
+ * in the background will ever commit it. Leaving its id in the staged set pins
+ * the toolbar to Saving… until a popup that may already have closed comes back.
+ */
+export function releaseStagedDraftStatus(snippetId: string): void {
+  if (!stagedDraftIds.delete(snippetId)) return;
+  publish();
+}
+
 /** Save editor fields locally without committing them yet. */
 export async function stageDraft(draft: EditorDraft): Promise<void> {
   const drafts = await editorDraftsItem.getValue();

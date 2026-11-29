@@ -131,23 +131,28 @@ export function SnippetList({
         aria-activedescendant={selectedId ? `snippet-${selectedId}` : ""}
         className="p-2 pb-14"
       >
-        {showDraft && (
-          <div className="h-14 w-full pb-2">
-            <div className="flex h-12 w-full items-center rounded-lg border border-dashed bg-muted px-2.5 text-left">
-              <div className="flex w-full min-w-0 items-center gap-2 overflow-hidden">
-                <span className="min-w-0 flex-1 truncate text-xs font-medium text-foreground">
-                  {draft.label || i18n.t("dashboard.draftLabel")}
-                </span>
-                <span className="max-w-18 shrink-0 truncate rounded-sm border px-1.5 py-0 font-mono text-xs text-muted-foreground">
-                  {draft.shortcut || i18n.t("dashboard.draftShortcut")}
-                </span>
+        <div style={{ height: headerHeight }}>
+          {showDraft && (
+            <div
+              data-testid="snippet-draft-row"
+              className="flex h-14 w-full items-center"
+            >
+              <div className="flex h-12 w-full items-center rounded-lg border border-dashed bg-muted px-2.5 text-left">
+                <div className="flex w-full min-w-0 items-center gap-2 overflow-hidden">
+                  <span className="min-w-0 flex-1 truncate text-xs font-medium text-foreground">
+                    {draft.label || i18n.t("dashboard.draftLabel")}
+                  </span>
+                  <span className="max-w-18 shrink-0 truncate rounded-sm border px-1.5 py-0 font-mono text-xs text-muted-foreground">
+                    {draft.shortcut || i18n.t("dashboard.draftShortcut")}
+                  </span>
+                </div>
               </div>
             </div>
-          </div>
-        )}
-        <div style={{ height: headerHeight + range.paddingTop }} />
+          )}
+        </div>
+        <div style={{ height: range.paddingTop }} />
         {rows.map((snippet) => (
-          <div key={snippet.id} className="h-14">
+          <div key={snippet.id} className="flex h-14 items-center">
             <SnippetListItem
               snippet={snippet}
               snippetId={`snippet-${snippet.id}`}

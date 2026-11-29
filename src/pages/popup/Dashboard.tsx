@@ -99,6 +99,7 @@ import {
   enqueueDelete,
   enqueueRestore,
   flushDraft,
+  releaseStagedDraftStatus,
   stageProvisionalDraft,
   waitForSnippetCommit,
   watchWriteQueueStatus,
@@ -737,7 +738,15 @@ export default function Dashboard() {
       );
       // A half-typed draft is still protected in `local:editorDrafts`; it just
       // is not a record yet. The next autosave tries again with the full fields.
-      if (!validation.ok || createStartedRef.current) return;
+      if (!validation.ok) {
+        // The draft stays in local storage for recovery, but no background
+        // operation will commit an incomplete create. Claiming Saving here is
+        // what leaves the "Save selection" form stuck after its content is
+        // pre-filled and the label/shortcut are still empty.
+        releaseStagedDraftStatus(id);
+        return;
+      }
+      if (createStartedRef.current) return;
 
       createStartedRef.current = true;
       setIsSaving(true);

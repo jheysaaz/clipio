@@ -62,6 +62,7 @@ import {
   queueOperationsStore,
   queueOutcomesStore,
   refreshSyncStatus,
+  releaseStagedDraftStatus,
   refreshUndoAvailability,
   resetReportedOutcomeReportsForTests,
   redoLastEdit,
@@ -197,6 +198,41 @@ describe("popup write queue", () => {
 
     expect(writeQueueStore.state.saving).toBe(false);
     expect(draftPreviewsStore.state.s1).toEqual(fields);
+  });
+
+  it("does not claim Saving for an incomplete create draft, but keeps it for recovery", async () => {
+    await stageProvisionalDraft("new-1", {
+      label: "",
+      shortcut: "",
+      content: "selected text",
+      tags: [],
+    });
+    expect(writeQueueStore.state.saving).toBe(true);
+
+    // Validation rejects the empty label/shortcut. The draft is still staged in
+    // local storage, so recovery can resume it, but no queued write will ever
+    // release a Saving claim made here.
+    releaseStagedDraftStatus("new-1");
+
+    expect(writeQueueStore.state.saving).toBe(false);
+    expect(state.drafts["new-1"]?.fields.content).toBe("selected text");
+    expect(draftPreviewsStore.state["new-1"]?.content).toBe("selected text");
+  });
+
+  it("keeps Saving for another staged draft when an incomplete create is released", async () => {
+    await stageEdit(snippet, fields);
+    await stageProvisionalDraft("new-1", {
+      label: "",
+      shortcut: "",
+      content: "selected text",
+      tags: [],
+    });
+    expect(writeQueueStore.state.saving).toBe(true);
+
+    releaseStagedDraftStatus("new-1");
+
+    // Releasing the invalid draft must not hide a real edit waiting on the queue.
+    expect(writeQueueStore.state.saving).toBe(true);
   });
 
   it("leaves Saving when the background clears the staged draft", async () => {

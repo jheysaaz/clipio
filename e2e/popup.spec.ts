@@ -171,6 +171,66 @@ test.describe("Popup (Dashboard)", () => {
     ).toBe(false);
   });
 
+  test("places the draft row directly above the first snippet row", async ({
+    popupPage,
+  }) => {
+    await seedAndReload(popupPage, [
+      makeSnippet({ label: "First", shortcut: ";f", content: "one" }),
+      makeSnippet({ label: "Second", shortcut: ";s", content: "two" }),
+    ]);
+
+    await popupPage.getByTestId("add-snippet").click();
+    await popupPage.getByTestId("snippet-label-input").fill("Draft label");
+    await popupPage.getByTestId("snippet-shortcut-input").fill(";draft");
+    await expect(popupPage.getByTestId("snippet-draft-row")).toBeVisible();
+
+    const gaps = await popupPage.evaluate(() => {
+      const draftCard = document.querySelector(
+        '[data-testid="snippet-draft-row"]'
+      )!.firstElementChild!;
+      const [first, second] = Array.from(
+        document.querySelectorAll('[data-testid="snippet-list-item"]')
+      );
+      return {
+        afterDraft:
+          first.getBoundingClientRect().top -
+          draftCard.getBoundingClientRect().bottom,
+        betweenSnippets:
+          second.getBoundingClientRect().top -
+          first.getBoundingClientRect().bottom,
+      };
+    });
+    // The draft row is one stride. A second spacer would leave a whole empty
+    // row between it and the library; the visible gap must match other rows.
+    expect(
+      Math.abs(gaps.afterDraft - gaps.betweenSnippets)
+    ).toBeLessThanOrEqual(1);
+  });
+
+  test("centres snippet rows inside their virtual stride", async ({
+    popupPage,
+  }) => {
+    await seedAndReload(popupPage, [
+      makeSnippet({ label: "Centred", shortcut: ";c", content: "body" }),
+    ]);
+    await expect(
+      popupPage.getByTestId("snippet-list-item").first()
+    ).toBeVisible();
+
+    const spacing = await popupPage.evaluate(() => {
+      const item = document.querySelector('[data-testid="snippet-list-item"]')!;
+      const stride = item.parentElement!;
+      const itemBox = item.getBoundingClientRect();
+      const strideBox = stride.getBoundingClientRect();
+      return {
+        above: itemBox.top - strideBox.top,
+        below: strideBox.bottom - itemBox.bottom,
+      };
+    });
+    expect(spacing.above).toBeGreaterThan(0);
+    expect(Math.abs(spacing.above - spacing.below)).toBeLessThanOrEqual(1);
+  });
+
   test("places the caret beside an inline GIF when clicking next to it", async ({
     popupPage,
   }) => {

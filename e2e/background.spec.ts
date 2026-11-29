@@ -126,4 +126,49 @@ test.describe("Background Script", () => {
 
     await extPage.close();
   });
+
+  test("does not leave a saved-selection draft claiming Saving", async ({
+    context,
+    extensionId,
+  }) => {
+    const sw = await getServiceWorker(context);
+    await sw.evaluate(async (selectedText: string) => {
+      const ext = (globalThis as any).chrome ?? (globalThis as any).browser;
+      await ext.storage.local.set({ contextMenuDraft: selectedText });
+    }, "selected body");
+
+    const extPage = await context.newPage();
+    await extPage.goto(`chrome-extension://${extensionId}/popup.html`);
+    await expect
+      .poll(
+        () =>
+          extPage
+            .getByTestId("snippet-content-editor")
+            .locator('[contenteditable="true"]')
+            .textContent()
+            .catch(() => null),
+        { timeout: 5_000, message: "draft was never pre-filled" }
+      )
+      .toContain("selected body");
+
+    // The pre-filled content triggers draft autosave even though the label and
+    // shortcut are still empty. Wait for that stage to land so the status
+    // assertion proves the invalid draft was released, not that autosave never
+    // ran.
+    await expect
+      .poll(
+        () =>
+          sw.evaluate(async () => {
+            const ext =
+              (globalThis as any).chrome ?? (globalThis as any).browser;
+            const result = await ext.storage.local.get("editorDrafts");
+            return Object.keys(result.editorDrafts ?? {}).length;
+          }),
+        { timeout: 5_000, message: "pre-filled draft was never staged" }
+      )
+      .toBeGreaterThan(0);
+
+    await expect(extPage.getByTestId("snippet-sync-status")).toHaveText("");
+    await extPage.close();
+  });
 });
