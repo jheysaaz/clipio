@@ -137,7 +137,7 @@ export function SnippetList({
               data-testid="snippet-draft-row"
               className="flex h-14 w-full items-center"
             >
-              <div className="flex h-12 w-full items-center rounded-lg border border-dashed bg-muted px-2.5 text-left">
+              <div className="flex h-full w-full items-center rounded-lg border border-dashed bg-muted px-2.5 py-1.5 text-left">
                 <div className="flex w-full min-w-0 items-center gap-2 overflow-hidden">
                   <span className="min-w-0 flex-1 truncate text-xs font-medium text-foreground">
                     {draft.label || i18n.t("dashboard.draftLabel")}
@@ -158,7 +158,6 @@ export function SnippetList({
               snippetId={`snippet-${snippet.id}`}
               isSelected={selectedId === snippet.id && !isCreating}
               onClick={() => onSelect(snippet.id)}
-              className="h-12"
             />
           </div>
         ))}

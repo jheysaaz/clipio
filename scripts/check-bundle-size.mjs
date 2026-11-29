@@ -259,6 +259,11 @@ const posix = (p) => p.split(sep).join("/");
  * their stride, and an incomplete create draft no longer claims Saving. The
  * aggregate and shared chunks grow 163 bytes; the individual entries stay below
  * their existing budgets. All sizes were measured twice from clean builds.
+ *
+ * The fixed h-12 override on virtualized rows was then removed so the row's
+ * own h-auto/min-h-12/py-1.5 sizing works instead of fighting it. Measured
+ * growth is 155 bytes above the pre-fix baseline, still inside the raised
+ * budgets above; no budget was reduced.
  */
 const BUDGETS = [
   { name: "all JavaScript", pattern: "**/*.js", maxBytes: 2_952_673 },
