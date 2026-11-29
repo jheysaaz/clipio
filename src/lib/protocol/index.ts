@@ -52,6 +52,11 @@ export const MESSAGE = {
   MEDIA_GET: "media:get",
   /** Options page → content script: is a content script alive in this tab? */
   CONTENT_PING: "content:ping",
+  /**
+   * Content script → background: fetch the snippet cache on demand. Only
+   * active tabs call this, so the full array is never broadcast to idle tabs.
+   */
+  CONTENT_GET_CACHE: "content:get-cache",
   /** Dev-only: options page or a keyboard chord → content script Sentry test. */
   SENTRY_TEST: "dev:sentry-test",
   /** Content script → background: forward a Sentry envelope past a page CSP. */
@@ -87,6 +92,11 @@ export type SentryRelayResponse = { ok: boolean };
 
 export type PingResponse = { pong: true };
 
+export type ContentCacheResponse = {
+  snippets: import("~/types").Snippet[];
+  version: number;
+};
+
 /**
  * The protocol map.
  *
@@ -97,6 +107,7 @@ export type PingResponse = { pong: true };
 export type ClipioProtocol = {
   [MESSAGE.MEDIA_GET]: (data: MediaGetPayload) => MediaGetResponse;
   [MESSAGE.CONTENT_PING]: () => PingResponse;
+  [MESSAGE.CONTENT_GET_CACHE]: () => ContentCacheResponse;
   [MESSAGE.SENTRY_TEST]: () => void;
   [MESSAGE.SENTRY_RELAY]: (data: SentryRelayPayload) => SentryRelayResponse;
   [MESSAGE.POPUP_SNIPPET]: (data: PopupSnippetPayload) => { ok: true };

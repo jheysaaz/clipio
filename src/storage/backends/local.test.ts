@@ -8,22 +8,37 @@ import { resetBrowserMocks } from "../../../tests/mocks/browser";
 import type { Snippet } from "@/types";
 
 // Mock the storage items used by LocalBackend
-const { mockLocalSnippets, mockCachedSnippets } = vi.hoisted(() => ({
-  mockLocalSnippets: {
-    getValue: vi.fn(),
-    setValue: vi.fn(),
-    removeValue: vi.fn(),
-  },
-  mockCachedSnippets: {
-    getValue: vi.fn(),
-    setValue: vi.fn(),
-    removeValue: vi.fn(),
-  },
+const { mockLocalSnippets, mockCachedSnippets, mockCacheVersion } = vi.hoisted(
+  () => ({
+    mockLocalSnippets: {
+      getValue: vi.fn(),
+      setValue: vi.fn(),
+      removeValue: vi.fn(),
+    },
+    mockCachedSnippets: {
+      getValue: vi.fn(),
+      setValue: vi.fn(),
+      removeValue: vi.fn(),
+    },
+    mockCacheVersion: {
+      getValue: vi.fn(),
+      setValue: vi.fn(),
+    },
+  })
+);
+
+const { mockSaveContentCache } = vi.hoisted(() => ({
+  mockSaveContentCache: vi.fn(),
 }));
 
 vi.mock("../items", () => ({
   localSnippetsItem: mockLocalSnippets,
   cachedSnippetsItem: mockCachedSnippets,
+  cachedSnippetsVersionItem: mockCacheVersion,
+}));
+
+vi.mock("./content-cache", () => ({
+  saveContentCache: mockSaveContentCache,
 }));
 
 const makeSnippet = (overrides: Partial<Snippet> = {}): Snippet => ({
@@ -231,17 +246,29 @@ describe("updateContentScriptCache", () => {
     vi.clearAllMocks();
   });
 
-  // MUST set cachedSnippetsItem to the provided array
-  it("sets cachedSnippetsItem to the provided snippets", async () => {
-    mockCachedSnippets.setValue.mockResolvedValue(undefined);
+  it("writes the payload to IDB and then increments the broadcast version", async () => {
+    mockSaveContentCache.mockResolvedValue(undefined);
+    mockCacheVersion.getValue.mockResolvedValue(4);
+    mockCacheVersion.setValue.mockResolvedValue(undefined);
     const snippets = [makeSnippet()];
+
     await updateContentScriptCache(snippets);
-    expect(mockCachedSnippets.setValue).toHaveBeenCalledWith(snippets);
+
+    expect(mockSaveContentCache).toHaveBeenCalledWith(snippets);
+    expect(mockCacheVersion.setValue).toHaveBeenCalledWith(5);
+    // The old array key must not be written: that broadcast is the cost we are
+    // removing. A single tiny version write replaces it.
+    expect(mockCachedSnippets.setValue).not.toHaveBeenCalled();
   });
 
-  // MUST NOT throw — catches and logs errors
-  it("does not throw when cachedSnippetsItem.setValue throws", async () => {
-    mockCachedSnippets.setValue.mockRejectedValue(new Error("Storage error"));
+  it("does not advance the version when the payload write fails", async () => {
+    mockSaveContentCache.mockRejectedValue(new Error("IDB unavailable"));
+    mockCacheVersion.getValue.mockResolvedValue(4);
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+
     await expect(updateContentScriptCache([])).resolves.not.toThrow();
+
+    expect(mockCacheVersion.setValue).not.toHaveBeenCalled();
+    spy.mockRestore();
   });
 });

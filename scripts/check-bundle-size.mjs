@@ -215,14 +215,21 @@ const posix = (p) => p.split(sep).join("/");
  * script 1,019 and the shared chunks 14; the background, popup and options
  * entries stay below their existing budgets. All sizes were measured three
  * times from clean builds and did not vary.
+ *
+ * Raised for the lazy content cache: a dedicated IDB payload, a small version
+ * signal, on-demand background fetch, focus-based activation, and the gated
+ * rebuild counter used by the fan-out benchmark. The aggregate grows 2,981
+ * bytes, the background entry 1,121, the content script 870 and the shared
+ * chunks 979; the popup and options entries stay below their budgets. All
+ * sizes were measured twice from clean builds and did not vary.
  */
 const BUDGETS = [
-  { name: "all JavaScript", pattern: "**/*.js", maxBytes: 2_942_185 },
-  { name: "background entry", pattern: "background.js", maxBytes: 227_257 },
+  { name: "all JavaScript", pattern: "**/*.js", maxBytes: 2_945_166 },
+  { name: "background entry", pattern: "background.js", maxBytes: 228_378 },
   {
     name: "content script entry",
     pattern: "content-scripts/content.js",
-    maxBytes: 920_512,
+    maxBytes: 921_382,
   },
   {
     name: "popup entry chunk",
@@ -239,7 +246,7 @@ const BUDGETS = [
     // change: a rename must not be a way around the budget.
     name: "all shared chunks",
     pattern: "chunks/*.js",
-    maxBytes: 1_794_427,
+    maxBytes: 1_795_406,
   },
 ];
 

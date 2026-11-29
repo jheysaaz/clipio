@@ -7,11 +7,12 @@
  *      so the content script can read them without making network calls.
  */
 
+import { saveContentCache } from "./content-cache";
 import type { StorageBackend } from "../types";
 import type { Snippet } from "@/types";
 import { captureError } from "@/lib/sentry";
 import { normalizeStoredSnippet } from "../normalize";
-import { localSnippetsItem, cachedSnippetsItem } from "../items";
+import { localSnippetsItem, cachedSnippetsVersionItem } from "../items";
 
 export class LocalBackend implements StorageBackend {
   async getSnippets(): Promise<Snippet[]> {
@@ -63,7 +64,16 @@ export async function updateContentScriptCache(
   snippets: Snippet[]
 ): Promise<void> {
   try {
-    await cachedSnippetsItem.setValue(snippets);
+    // Chrome broadcasts every storage.local write to every extension context,
+    // so putting the whole library there makes N open tabs parse and deep-
+    // compare it on every edit. The payload lives in a dedicated IndexedDB
+    // database instead; only a tiny version is broadcast. DB first, then
+    // version: a reader that observes the new version always observes the
+    // matching data. saveContentCache rejects on failure, so the version never
+    // advances without its payload.
+    await saveContentCache(snippets);
+    const version = await cachedSnippetsVersionItem.getValue();
+    await cachedSnippetsVersionItem.setValue(version + 1);
   } catch (error) {
     console.error("[Clipio] Failed to update content script cache:", error);
     captureError(error, { action: "local.updateCache" });

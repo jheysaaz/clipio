@@ -13,6 +13,26 @@ import type { Page } from "@playwright/test";
 
 export const CONTENT_SCRIPT_READY_SELECTOR = 'html[data-clipio-ready="true"]';
 
+/**
+ * The snippet library is loaded lazily, on the first focus of an editable.
+ * Tests that exercise expansion must wait for this marker after focusing a
+ * field; `data-clipio-ready` only means event listeners are attached.
+ */
+export const CACHE_READY_SELECTOR = 'html[data-clipio-cache-ready="true"]';
+
+export async function waitForCacheReady(page: Page): Promise<void> {
+  await page.waitForSelector(CACHE_READY_SELECTOR, {
+    state: "attached",
+    timeout: 10_000,
+  });
+}
+
+/** Focus an editable and wait for the lazy cache load it triggers. */
+export async function activateCache(page: Page): Promise<void> {
+  await page.getByTestId("text-input").focus();
+  await waitForCacheReady(page);
+}
+
 export async function waitForContentScriptReady(page: Page): Promise<void> {
   await page.waitForSelector(CONTENT_SCRIPT_READY_SELECTOR, {
     state: "attached",

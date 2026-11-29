@@ -9,7 +9,10 @@
 
 import { test, expect } from "./fixtures.js";
 import { makeSnippet } from "./helpers/snippets.js";
-import { waitForContentScriptReady } from "./helpers/content-script.js";
+import {
+  activateCache,
+  waitForContentScriptReady,
+} from "./helpers/content-script.js";
 import { writeBackupMedia } from "./helpers/storage.js";
 
 // ---------------------------------------------------------------------------
@@ -73,6 +76,7 @@ async function reloadWithSnippets(
   await testPage.reload();
   await testPage.waitForLoadState("domcontentloaded");
   await waitForContentScriptReady(testPage);
+  await activateCache(testPage);
 }
 
 async function typeShortcut(

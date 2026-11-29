@@ -14,7 +14,7 @@ const mocks = vi.hoisted(() => ({
   getStorageStatus: vi.fn(),
   getBackupInfo: vi.fn(),
   listCorruptKeys: vi.fn(),
-  cachedSnippetsItem: { getValue: vi.fn() },
+  readContentCache: vi.fn(),
   debugLogItem: { getValue: vi.fn() },
   debugModeItem: { getValue: vi.fn() },
   giphyApiKeyItem: { getValue: vi.fn() },
@@ -30,8 +30,11 @@ vi.mock("@/storage", () => ({
   storageManager: { listCorruptKeys: mocks.listCorruptKeys },
 }));
 
+vi.mock("@/storage/backends/content-cache", () => ({
+  readContentCache: mocks.readContentCache,
+}));
+
 vi.mock("@/storage/items", () => ({
-  cachedSnippetsItem: mocks.cachedSnippetsItem,
   debugLogItem: mocks.debugLogItem,
   debugModeItem: mocks.debugModeItem,
   giphyApiKeyItem: mocks.giphyApiKeyItem,
@@ -61,7 +64,7 @@ function seedHappyPath() {
     localReason: "quota",
   });
   mocks.getSnippets.mockResolvedValue([{ id: "1" }, { id: "2" }]);
-  mocks.cachedSnippetsItem.getValue.mockResolvedValue([{ id: "1" }]);
+  mocks.readContentCache.mockResolvedValue([{ id: "1" }]);
   mocks.getBackupInfo.mockResolvedValue({ snippetCount: 3 });
   mocks.listCorruptKeys.mockResolvedValue(["corrupt:snip:7"]);
   mocks.syncDataLostItem.getValue.mockResolvedValue(true);
@@ -165,6 +168,16 @@ describe("collectDiagnostics", () => {
     expect(result.storage.backupSnippetCount).toBe(0);
     expect(result.storage.mode).toBe("sync");
     expect(result.entries).toEqual([]);
+  });
+
+  it("degrades an unreadable content cache without losing the snapshot", async () => {
+    mocks.readContentCache.mockRejectedValue(new Error("IDB denied"));
+
+    const result = await collectDiagnostics("now");
+
+    expect(result.errors.cachedSnippets).toBe("IDB denied");
+    expect(result.storage.cachedSnippetCount).toBe(0);
+    expect(result.storage.snippetCount).toBe(2);
   });
 
   it("reports a tab query failure while keeping other sources", async () => {

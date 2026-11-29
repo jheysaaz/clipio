@@ -8,6 +8,7 @@ import {
   TIMING,
 } from "@/config/constants";
 import {
+  cachedSnippetsVersionItem,
   contextMenuDraftItem,
   storageAttentionItem,
   syncDataLostItem,
@@ -23,6 +24,8 @@ import { buildUninstallUrl } from "@/lib/uninstall-url";
 import { MESSAGE, MediaNotFoundError, onMessageFromSelf } from "@/lib/protocol";
 import { getMedia } from "@/storage/backends/media";
 import { updateContentScriptCache } from "@/storage/backends/local";
+import { readContentCache } from "@/storage/backends/content-cache";
+import type { Snippet } from "@/types";
 import { storageManager } from "@/storage";
 import { startWriteQueue } from "@/storage/queue-drain";
 import { checkForUpdate, openReleasePage } from "@/lib/update-checker";
@@ -368,6 +371,29 @@ export default defineBackground(() => {
       captureError(err, { action: "mediaGetDataUrl", mediaId });
       throw err;
     }
+  });
+
+  // Content scripts fetch the cache on demand instead of watching the array.
+  // Chrome broadcasts every storage write to every context, so a watched array
+  // makes N idle tabs parse and deep-compare the whole library on every edit.
+  // Here only the active tab pays for the read, over a message that is already
+  // sender-checked by onMessageFromSelf.
+  onMessageFromSelf(MESSAGE.CONTENT_GET_CACHE, async () => {
+    // The payload lives in a dedicated IDB database, not storage.local: Chrome
+    // broadcasts the latter to every open tab on every write. Only the tiny
+    // version travels through storage.local, and only active tabs ask for
+    // the payload.
+    const [snippets, version, legacy] = await Promise.all([
+      readContentCache(),
+      cachedSnippetsVersionItem.getValue(),
+      browser.storage.local.get("cachedSnippets"),
+    ]);
+    return {
+      // Fall back to the pre-change cache key until the first write moves
+      // the payload into IDB. Existing installs keep working seamlessly.
+      snippets: snippets ?? (legacy.cachedSnippets as Snippet[]) ?? [],
+      version: version ?? 0,
+    };
   });
 
   // Options page → popup: "Used in" links open the snippet they name. The
