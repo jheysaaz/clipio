@@ -233,14 +233,27 @@ const posix = (p) => p.split(sep).join("/");
  * smaller in the shared chunks than the standalone section, but the budgets
  * above stay at their raised values. All sizes were measured twice from clean
  * builds and did not vary.
+ *
+ * Raised for ignoring browser-shutdown/context-invalidation errors in both
+ * Sentry capture helpers. The shared recogniser and its use in the two helpers
+ * add 631 bytes to the aggregate, 196 to the background entry, 217 to the
+ * content script and 207 to the shared chunks. The popup and options entries
+ * stay below their existing budgets. All raised sizes were measured twice from
+ * clean builds and did not vary.
+ *
+ * Merged together, the lazy cache, refresh control and shutdown-error filter
+ * measure 2,952,336 bytes in aggregate, 229,156 in the background entry,
+ * 922,020 in the content script and 1,801,160 in the shared chunks; the popup
+ * and options entries stay below their budgets. All sizes were measured twice
+ * from clean builds and did not vary.
  */
 const BUDGETS = [
-  { name: "all JavaScript", pattern: "**/*.js", maxBytes: 2_946_680 },
-  { name: "background entry", pattern: "background.js", maxBytes: 228_566 },
+  { name: "all JavaScript", pattern: "**/*.js", maxBytes: 2_952_336 },
+  { name: "background entry", pattern: "background.js", maxBytes: 229_156 },
   {
     name: "content script entry",
     pattern: "content-scripts/content.js",
-    maxBytes: 921_412,
+    maxBytes: 922_020,
   },
   {
     name: "popup entry chunk",
@@ -257,7 +270,7 @@ const BUDGETS = [
     // change: a rename must not be a way around the budget.
     name: "all shared chunks",
     pattern: "chunks/*.js",
-    maxBytes: 1_796_702,
+    maxBytes: 1_801_160,
   },
 ];
 
