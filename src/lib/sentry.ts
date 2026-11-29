@@ -29,6 +29,7 @@ import { captureFeedback as coreCaptureFeedback } from "@sentry/core";
 import type { Transport, BaseTransportOptions } from "@sentry/core";
 import type { SeverityLevel } from "@sentry/core";
 import { scrubBreadcrumb, scrubEvent } from "./sentry-scrub";
+import { isExpectedShutdownError } from "./expected-errors";
 import type { ErrorEvent } from "@sentry/browser";
 import { lastSentryErrorAtItem } from "@/storage/items";
 
@@ -156,6 +157,11 @@ export function captureError(
   error: unknown,
   extra?: Record<string, unknown> & { action?: string }
 ): void {
+  // A storage write still in flight when Chrome stops the worker is a
+  // normal teardown, not an error. Skip it before recording the timestamp:
+  // that timestamp also gates the review prompt, which a shutdown must not
+  // suppress.
+  if (isExpectedShutdownError(error)) return;
   // Always record the error timestamp for review-prompt suppression,
   // regardless of whether Sentry is enabled. Fire-and-forget.
   lastSentryErrorAtItem.setValue(new Date().toISOString()).catch(() => {});

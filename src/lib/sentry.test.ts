@@ -14,6 +14,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   options: null as Record<string, unknown> | null,
   browserTracingCalls: 0,
+  captureException: vi.fn(),
+  setTag: vi.fn(),
+  setExtras: vi.fn(),
+  lastSentryErrorAt: { setValue: vi.fn(async () => {}) },
 }));
 
 vi.mock("~/lib/sentry", () => import("./sentry"));
@@ -30,10 +34,10 @@ vi.mock("@sentry/browser", async () => {
       }
     },
     Scope: class {
-      setTag = vi.fn();
+      setTag = mocks.setTag;
       setClient = vi.fn();
-      setExtras = vi.fn();
-      captureException = vi.fn();
+      setExtras = mocks.setExtras;
+      captureException = mocks.captureException;
       captureMessage = vi.fn();
     },
     browserTracingIntegration: () => {
@@ -49,13 +53,10 @@ vi.mock("./sentry-scrub", () => ({
 }));
 
 vi.mock("~/storage/items", () => ({
-  lastSentryErrorAtItem: {
-    getValue: vi.fn(async () => null),
-    setValue: vi.fn(async () => {}),
-  },
+  lastSentryErrorAtItem: mocks.lastSentryErrorAt,
 }));
 
-const { initSentry } = await import("./sentry");
+const { captureError, initSentry } = await import("./sentry");
 
 const DSN = "https://examplePublicKey@o0.ingest.sentry.io/0";
 const ENV_KEYS = [
@@ -123,5 +124,59 @@ describe("sentry integration selection", () => {
     // document contexts their page-load traces.
     expect(mocks.browserTracingCalls).toBe(1);
     expect(integrationNames()).toContain("BrowserTracing");
+  });
+});
+
+describe("captureError shutdown filtering", () => {
+  let saved: Record<string, unknown>;
+
+  beforeEach(() => {
+    saved = Object.fromEntries(
+      ENV_KEYS.map((key) => [key, import.meta.env[key]])
+    );
+    import.meta.env.WXT_SENTRY_DSN = DSN;
+    import.meta.env.WXT_SENTRY_ENABLED = "true";
+    initSentry("background");
+    // initSentry itself sets context tags. Clear those so the assertions below
+    // can only see tags set by captureError.
+    mocks.captureException.mockClear();
+    mocks.setTag.mockClear();
+    mocks.setExtras.mockClear();
+    mocks.lastSentryErrorAt.setValue.mockClear();
+  });
+
+  afterEach(() => {
+    for (const [key, value] of Object.entries(saved)) {
+      if (value === undefined) delete import.meta.env[key];
+      else import.meta.env[key] = value;
+    }
+  });
+
+  it("still sends a real error from the cache refresh", () => {
+    const err = new Error("storage unavailable");
+    captureError(err, { action: "cacheRefreshFromSync" });
+
+    expect(mocks.captureException).toHaveBeenCalledWith(err);
+    expect(mocks.setTag).toHaveBeenCalledWith("action", "cacheRefreshFromSync");
+    expect(mocks.lastSentryErrorAt.setValue).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not report a browser shutdown during the cache refresh", () => {
+    // The reported event: a debounced refresh was still in flight when the
+    // test browser closed, and Chrome rejected the storage read.
+    captureError(new Error("The browser is shutting down."), {
+      action: "cacheRefreshFromSync",
+    });
+
+    expect(mocks.captureException).not.toHaveBeenCalled();
+    expect(mocks.setTag).not.toHaveBeenCalled();
+    expect(mocks.lastSentryErrorAt.setValue).not.toHaveBeenCalled();
+  });
+
+  it("does not report an extension context teardown either", () => {
+    captureError(new Error("Extension context invalidated."));
+
+    expect(mocks.captureException).not.toHaveBeenCalled();
+    expect(mocks.lastSentryErrorAt.setValue).not.toHaveBeenCalled();
   });
 });

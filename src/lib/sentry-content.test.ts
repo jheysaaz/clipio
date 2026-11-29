@@ -178,6 +178,34 @@ describe("sentry-content", () => {
       );
     });
 
+    it("does not report a normal context teardown", () => {
+      initSentry();
+      captureError(new Error("The browser is shutting down."), {
+        action: "cacheRefreshFromSync",
+      });
+
+      // Not just the Sentry event: the timestamp must not be recorded either,
+      // or a harmless shutdown would suppress the review prompt.
+      expect(mockScope.captureException).not.toHaveBeenCalled();
+      expect(mockScope.setTag).not.toHaveBeenCalledWith(
+        "action",
+        "cacheRefreshFromSync"
+      );
+      expect(mockLastSentryErrorAtItem.setValue).not.toHaveBeenCalled();
+    });
+
+    it("still reports a real error from the same call site", () => {
+      initSentry();
+      const err = new Error("storage unavailable");
+      captureError(err, { action: "cacheRefreshFromSync" });
+
+      expect(mockScope.captureException).toHaveBeenCalledWith(err);
+      expect(mockScope.setTag).toHaveBeenCalledWith(
+        "action",
+        "cacheRefreshFromSync"
+      );
+      expect(mockLastSentryErrorAtItem.setValue).toHaveBeenCalledTimes(1);
+    });
     it("does not throw when recording the time fails", async () => {
       mockLastSentryErrorAtItem.setValue.mockRejectedValue(
         new Error("storage down")

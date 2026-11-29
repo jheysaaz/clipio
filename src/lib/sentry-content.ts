@@ -13,6 +13,7 @@ import type { SeverityLevel } from "@sentry/core";
 import { chromeStackLineParser, geckoStackLineParser } from "@sentry/browser";
 import { makeRelayTransport } from "./sentry-relay";
 import { scrubBreadcrumb, scrubEvent } from "./sentry-scrub";
+import { isExpectedShutdownError } from "./expected-errors";
 import { lastSentryErrorAtItem } from "@/storage/items";
 
 /**
@@ -128,6 +129,11 @@ export function captureError(
   error: unknown,
   extra?: Record<string, unknown> & { action?: string }
 ): void {
+  // A storage write still in flight when Chrome stops the worker is a
+  // normal teardown, not an error. Skip it before recording the timestamp:
+  // that timestamp also gates the review prompt, which a shutdown must not
+  // suppress.
+  if (isExpectedShutdownError(error)) return;
   lastSentryErrorAtItem.setValue(new Date().toISOString()).catch(() => {});
 
   if (!extensionScope) return;
