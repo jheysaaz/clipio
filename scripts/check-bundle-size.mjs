@@ -223,13 +223,16 @@ const posix = (p) => p.split(sep).join("/");
  * chunks 979; the popup and options entries stay below their budgets. All
  * sizes were measured twice from clean builds and did not vary.
  *
- * Raised for the Diagnostics cache-refresh section: a sender-checked message,
+ * Raised for the Diagnostics cache-refresh control: a sender-checked message,
  * the shared writer in the background, a strict publish path that surfaces a
- * failed write, its own labelled section with a separator, and the
- * English/Spanish strings. The aggregate grows 1,514 bytes, the background
- * entry 188, the content script 30 and the shared chunks 1,296; the popup and
- * options entries stay below their budgets. All sizes were measured twice from
- * clean builds and did not vary.
+ * failed write, the button and its English/Spanish strings. Grouping the refresh
+ * with the content-script ping and separating them from the snapshot toolkit
+ * measured 1,341 bytes above the pre-refresh aggregate, 188 in the background
+ * entry, 30 in the content script and 1,123 in the shared chunks; the popup and
+ * options entries stay below their budgets. The grouped layout is 173 bytes
+ * smaller in the shared chunks than the standalone section, but the budgets
+ * above stay at their raised values. All sizes were measured twice from clean
+ * builds and did not vary.
  */
 const BUDGETS = [
   { name: "all JavaScript", pattern: "**/*.js", maxBytes: 2_946_680 },

@@ -88,6 +88,7 @@ Friendly and professional: never stiff, never slangy. Avoid exclamation marks ex
 | Preview                 | Vista previa                  |
 | Blocked sites           | Sitios bloqueados             |
 | Content script          | Script de contenido           |
+| Content cache           | Caché de contenido            |
 | Debug log               | Registro de depuración        |
 | Release (version notes) | Novedades                     |
 | Review (store rating)   | Reseña                        |

@@ -405,9 +405,16 @@ options:
       label: Descripción
       placeholder: Agrega una descripción (se usa como texto alternativo)
   developers:
+    contentActions:
+      title: Scripts de contenido
+      description: Mantén los fragmentos disponibles en las pestañas abiertas y comprueba que el script de contenido esté activo.
+      refreshCache: Actualizar caché de contenido
+      refreshingCache: Actualizando caché…
+      cacheRefreshed:
+        1: Caché actualizada con 1 fragmento
+        n: Caché actualizada con $1 fragmentos
+      cacheRefreshFailed: No se pudo actualizar la caché de contenido. Inténtalo de nuevo.
     contentScriptHealth:
-      title: Estado del script de contenido
-      description: Envía un ping al script de contenido de la pestaña activa para verificar que se esté ejecutando.
       pingButton: Enviar ping al script
       pinging: Enviando ping...
       pong: Pong — el script de contenido está activo
@@ -467,16 +474,6 @@ options:
       tabQueryError: "Falló la consulta de pestañas: $1"
       warningsHeading: No se pudieron leer algunas fuentes
       privacyNote: Los informes ocultan el texto escrito, las URL de las páginas, las claves de API y los valores opacos largos.
-    cache:
-      title: Caché de contenido
-      description: Vuelve a leer tu biblioteca y la publica en las pestañas abiertas. Solo cargan la caché las pestañas en las que escribes.
-      refreshCache: Actualizar caché de contenido
-      refreshingCache: Actualizando caché…
-      cacheRefreshed:
-        1: Caché actualizada con 1 fragmento
-        n: Caché actualizada con $1 fragmentos
-      cacheRefreshFailed: No se pudo actualizar la caché de contenido. Inténtalo de nuevo.
-
 importWizard:
   progress: Progreso de la importación
   steps:

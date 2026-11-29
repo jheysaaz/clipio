@@ -16,14 +16,12 @@ import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { useControlConfirmation } from "@/components/feedback/use-control-confirmation";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
-import { Separator } from "@/components/ui/separator";
 import { Spinner } from "@/components/ui/spinner";
 import {
   formatDiagnosticsReport,
   type DiagnosticsSnapshot,
 } from "@/lib/diagnostics";
 import { captureError } from "@/lib/sentry";
-import { MESSAGE, sendMessage } from "@/lib/protocol";
 import { i18n } from "#i18n";
 
 function reportFilename(generatedAt: string): string {
@@ -33,7 +31,6 @@ function reportFilename(generatedAt: string): string {
 export function DiagnosticsToolkitPanel() {
   const [snapshot, setSnapshot] = useState<DiagnosticsSnapshot | null>(null);
   const [busy, setBusy] = useState(false);
-  const [cacheBusy, setCacheBusy] = useState(false);
   const { confirmed, show, reset } = useControlConfirmation();
   const { announce, showBanner, dismissBanner } = useFeedback();
 
@@ -56,14 +53,6 @@ export function DiagnosticsToolkitPanel() {
     dismissBanner("diagnostics-toolkit", { runOnDismiss: false });
   };
 
-  // This action has no icon to flip: the confirmation state belongs to the
-  // copy button, so using it here would claim the report was copied. A status
-  // announcement is the feedback a refresh needs.
-  const announceSuccess = (message: string) => {
-    announce(message);
-    dismissBanner("diagnostics-toolkit", { runOnDismiss: false });
-  };
-
   const collect = async () => {
     setBusy(true);
     try {
@@ -74,22 +63,6 @@ export function DiagnosticsToolkitPanel() {
       fail("diagnostics-toolkit", "options.developers.toolkit.collectFailed");
     } finally {
       setBusy(false);
-    }
-  };
-
-  const refreshCache = async () => {
-    setCacheBusy(true);
-    try {
-      const { count } = await sendMessage(MESSAGE.CACHE_REFRESH);
-      announceSuccess(i18n.t("options.developers.cache.cacheRefreshed", count));
-    } catch (error) {
-      captureError(error, { action: "refreshContentCache" });
-      fail(
-        "diagnostics-toolkit",
-        "options.developers.cache.cacheRefreshFailed"
-      );
-    } finally {
-      setCacheBusy(false);
     }
   };
 
@@ -297,48 +270,6 @@ export function DiagnosticsToolkitPanel() {
           </p>
         </>
       )}
-
-      <Separator className="my-4" />
-
-      <section
-        aria-labelledby="content-cache-heading"
-        data-testid="section-content-cache"
-      >
-        <h3
-          id="content-cache-heading"
-          className="text-sm font-medium text-foreground"
-        >
-          {i18n.t("options.developers.cache.title")}
-        </h3>
-        <p className="mt-0.5 text-xs text-muted-foreground">
-          {i18n.t("options.developers.cache.description")}
-        </p>
-        <Button
-          size="sm"
-          variant="default"
-          className="mt-2 h-8"
-          onClick={refreshCache}
-          disabled={cacheBusy}
-          data-testid="button-refresh-cache"
-          aria-label={
-            cacheBusy
-              ? i18n.t("options.developers.cache.refreshingCache")
-              : undefined
-          }
-        >
-          {cacheBusy ? (
-            <>
-              <Spinner className="mr-1.5 size-3.5 motion-reduce:hidden" />
-              {i18n.t("options.developers.cache.refreshingCache")}
-            </>
-          ) : (
-            <>
-              <Icon icon={RefreshCw} className="mr-1.5" />
-              {i18n.t("options.developers.cache.refreshCache")}
-            </>
-          )}
-        </Button>
-      </section>
     </div>
   );
 }

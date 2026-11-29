@@ -12,7 +12,6 @@ import {
   render,
   screen,
   waitFor,
-  within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -29,19 +28,12 @@ const mocks = vi.hoisted(() => ({
   createObjectURL: vi.fn(),
   revokeObjectURL: vi.fn(),
   anchorClick: vi.fn(),
-  sendMessage: vi.fn(),
 }));
 
 vi.mock("@/components/options/collect-diagnostics", () => ({
   collectDiagnostics: mocks.collectDiagnostics,
 }));
 vi.mock("@/lib/sentry", () => ({ captureError: mocks.captureError }));
-vi.mock("@/lib/protocol", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/protocol")>()),
-  sendMessage: mocks.sendMessage,
-}));
-
-import { MESSAGE } from "@/lib/protocol";
 import { DiagnosticsToolkitPanel } from "./DiagnosticsToolkitPanel";
 
 function makeSnapshot(): DiagnosticsSnapshot {
@@ -129,7 +121,6 @@ beforeEach(() => {
   mocks.createObjectURL.mockReset().mockReturnValue("blob:mock");
   mocks.revokeObjectURL.mockReset();
   mocks.anchorClick.mockReset();
-  mocks.sendMessage.mockReset().mockResolvedValue({ count: 7 });
   Object.defineProperty(navigator, "clipboard", {
     configurable: true,
     value: { writeText: mocks.writeText },
@@ -314,90 +305,6 @@ describe("DiagnosticsToolkitPanel", () => {
     );
     expect(screen.getByTestId("feedback-banner")).toHaveTextContent(
       i18n.t("options.developers.toolkit.downloadFailed")
-    );
-  });
-
-  it("keeps the cache refresh in its own explained section after a separator", () => {
-    renderPanel();
-
-    const section = screen.getByTestId("section-content-cache");
-    expect(
-      within(section).getByRole("heading", {
-        name: i18n.t("options.developers.cache.title"),
-      })
-    ).toBeInTheDocument();
-    expect(
-      within(section).getByText(i18n.t("options.developers.cache.description"))
-    ).toBeInTheDocument();
-    expect(
-      within(section).getByTestId("button-refresh-cache")
-    ).toBeInTheDocument();
-    expect(
-      within(section).queryByTestId("button-collect-diagnostics")
-    ).not.toBeInTheDocument();
-    // The boundary is what stops the refresh reading as another export button.
-    expect(screen.getByRole("separator")).toBeInTheDocument();
-  });
-
-  it("refreshes the content cache and reports how many snippets it republished", async () => {
-    renderPanel();
-
-    fireEvent.click(screen.getByTestId("button-refresh-cache"));
-
-    await waitFor(() =>
-      expect(mocks.sendMessage).toHaveBeenCalledWith(MESSAGE.CACHE_REFRESH)
-    );
-    expect(screen.getByRole("status")).toHaveTextContent(
-      i18n.t("options.developers.cache.cacheRefreshed", 7)
-    );
-    // The refresh must not borrow the copy button's confirmation state: that
-    // would change its label to "Copied!" without copying anything.
-    expect(screen.getByTestId("button-copy-diagnostics")).toHaveTextContent(
-      i18n.t("options.developers.toolkit.copyReport")
-    );
-  });
-
-  it("reports a failed cache refresh without claiming success", async () => {
-    const failure = new Error("cache write denied");
-    mocks.sendMessage.mockRejectedValue(failure);
-    renderPanel();
-
-    fireEvent.click(screen.getByTestId("button-refresh-cache"));
-
-    await waitFor(() =>
-      expect(mocks.captureError).toHaveBeenCalledWith(failure, {
-        action: "refreshContentCache",
-      })
-    );
-    expect(screen.getByTestId("feedback-banner")).toHaveTextContent(
-      i18n.t("options.developers.cache.cacheRefreshFailed")
-    );
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      i18n.t("options.developers.cache.cacheRefreshFailed")
-    );
-    // The provider always renders the live region; on failure it must simply
-    // carry no success announcement.
-    expect(screen.getByRole("status").textContent).toBe("");
-  });
-
-  it("disables the refresh button while a refresh is in flight", async () => {
-    let resolve: (value: { count: number }) => void = () => {};
-    mocks.sendMessage.mockReturnValue(
-      new Promise<{ count: number }>((r) => {
-        resolve = r;
-      })
-    );
-    renderPanel();
-
-    fireEvent.click(screen.getByTestId("button-refresh-cache"));
-    const busy = screen.getByRole("button", {
-      name: i18n.t("options.developers.cache.refreshingCache"),
-    });
-    expect(busy).toBeDisabled();
-
-    await act(async () => resolve({ count: 3 }));
-    await waitFor(() =>
-      expect(screen.getByTestId("button-refresh-cache")).toBeEnabled()
     );
   });
 

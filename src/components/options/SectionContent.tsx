@@ -12,6 +12,8 @@
  *
  */
 
+import { Separator } from "@/components/ui/separator";
+
 import { BlockedSitesPanel } from "./settings/panels/BlockedSitesPanel";
 import { StoragePanel } from "./settings/panels/StoragePanel";
 import { DiagnosticsPanel } from "./settings/panels/DiagnosticsPanel";
@@ -32,6 +34,7 @@ export function SectionContent({ section }: { section: SectionId }) {
       return (
         <>
           <DiagnosticsToolkitPanel />
+          <Separator className="my-4" />
           <DiagnosticsPanel />
         </>
       );
