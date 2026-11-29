@@ -215,14 +215,21 @@ const posix = (p) => p.split(sep).join("/");
  * script 1,019 and the shared chunks 14; the background, popup and options
  * entries stay below their existing budgets. All sizes were measured three
  * times from clean builds and did not vary.
+ *
+ * Raised for ignoring browser-shutdown/context-invalidation errors in both
+ * Sentry capture helpers. The shared recogniser and its use in the two helpers
+ * add 631 bytes to the aggregate, 196 to the background entry, 217 to the
+ * content script and 207 to the shared chunks. The popup and options entries
+ * stay below their existing budgets. All raised sizes were measured twice from
+ * clean builds and did not vary.
  */
 const BUDGETS = [
-  { name: "all JavaScript", pattern: "**/*.js", maxBytes: 2_942_185 },
-  { name: "background entry", pattern: "background.js", maxBytes: 227_257 },
+  { name: "all JavaScript", pattern: "**/*.js", maxBytes: 2_942_816 },
+  { name: "background entry", pattern: "background.js", maxBytes: 227_453 },
   {
     name: "content script entry",
     pattern: "content-scripts/content.js",
-    maxBytes: 920_512,
+    maxBytes: 920_729,
   },
   {
     name: "popup entry chunk",
@@ -239,7 +246,7 @@ const BUDGETS = [
     // change: a rename must not be a way around the budget.
     name: "all shared chunks",
     pattern: "chunks/*.js",
-    maxBytes: 1_794_427,
+    maxBytes: 1_794_634,
   },
 ];
 
