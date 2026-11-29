@@ -264,14 +264,20 @@ const posix = (p) => p.split(sep).join("/");
  * own h-auto/min-h-12/py-1.5 sizing works instead of fighting it. Measured
  * growth is 155 bytes above the pre-fix baseline, still inside the raised
  * budgets above; no budget was reduced.
+ *
+ * Raised for formatted Save-selection drafts: the background asks the page for
+ * selected HTML, converts it with the DOM-free Markdown converter, and falls
+ * back to Chrome's plain selection text. The aggregate grows 693 bytes and the
+ * shared chunks grow 48 bytes; the two entrypoints grow by 353 and 284 bytes.
+ * All sizes were measured twice from clean builds. No budget was reduced.
  */
 const BUDGETS = [
-  { name: "all JavaScript", pattern: "**/*.js", maxBytes: 2_952_673 },
-  { name: "background entry", pattern: "background.js", maxBytes: 229_156 },
+  { name: "all JavaScript", pattern: "**/*.js", maxBytes: 2_953_358 },
+  { name: "background entry", pattern: "background.js", maxBytes: 229_509 },
   {
     name: "content script entry",
     pattern: "content-scripts/content.js",
-    maxBytes: 922_020,
+    maxBytes: 922_304,
   },
   {
     name: "popup entry chunk",
@@ -288,7 +294,7 @@ const BUDGETS = [
     // change: a rename must not be a way around the budget.
     name: "all shared chunks",
     pattern: "chunks/*.js",
-    maxBytes: 1_801_497,
+    maxBytes: 1_801_545,
   },
 ];
 

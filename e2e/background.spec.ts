@@ -127,6 +127,79 @@ test.describe("Background Script", () => {
     await extPage.close();
   });
 
+  test("captures the formatted HTML behind a page selection", async ({
+    context,
+    testPage,
+  }) => {
+    await testPage.evaluate(() => {
+      document.body.innerHTML =
+        '<p id="clipio-selection"><strong>Bold</strong> and <em>italic</em><br>second line</p>';
+      const target = document.getElementById("clipio-selection")!;
+      const range = document.createRange();
+      range.selectNodeContents(target);
+      const selection = window.getSelection()!;
+      selection.removeAllRanges();
+      selection.addRange(range);
+    });
+
+    const sw = await getServiceWorker(context);
+    // Drive the real content-script handler over the real protocol transport.
+    // Only the page can see the live selection; the background asks for it with
+    // this message before converting it to editor-ready Markdown.
+    const html = await sw.evaluate(async () => {
+      const ext = (globalThis as any).chrome ?? (globalThis as any).browser;
+      const [tab] = await ext.tabs.query({ title: "Clipio E2E Test Page" });
+      if (tab?.id === undefined) throw new Error("test page tab not found");
+      return await new Promise<string>((resolve, reject) => {
+        ext.tabs.sendMessage(
+          tab.id,
+          {
+            id: 1,
+            type: "content:get-selection-html",
+            data: undefined,
+            timestamp: Date.now(),
+          },
+          (response: { res?: { html?: string } }) => {
+            if (ext.runtime.lastError) {
+              reject(new Error(ext.runtime.lastError.message));
+            } else {
+              resolve(response?.res?.html ?? "");
+            }
+          }
+        );
+      });
+    });
+
+    expect(html).toContain("<strong>Bold</strong>");
+    expect(html).toContain("<em>italic</em>");
+    expect(html).toContain("<br>");
+  });
+
+  test("pre-fills a saved-selection draft with its formatting", async ({
+    popupPage,
+    storageHelper,
+    extensionId,
+  }) => {
+    // Leave the popup before clearing storage. A live popup reacts to the
+    // clear and can write again after the draft is seeded, which made this
+    // test race its own setup instead of proving the editor's parse.
+    await popupPage.goto("about:blank");
+    await storageHelper.clearAll();
+    // This is what the background stores after converting the page selection.
+    // Seeding it directly keeps the assertion on the popup half of the flow:
+    // the editor must reopen the marks, not just display plain text.
+    await storageHelper.setLocal(
+      "contextMenuDraft",
+      "**Bold** and _italic_\nsecond line"
+    );
+    await popupPage.goto(`chrome-extension://${extensionId}/popup.html`);
+
+    const editor = popupPage.getByTestId("snippet-content-editor");
+    await expect(editor.locator("strong")).toHaveText("Bold");
+    await expect(editor.locator("em")).toHaveText("italic");
+    await expect(editor).toContainText("second line");
+  });
+
   test("does not leave a saved-selection draft claiming Saving", async ({
     context,
     extensionId,

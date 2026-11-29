@@ -28,6 +28,7 @@
  */
 
 import { CONTEXT_MENU } from "@/config/constants";
+import { htmlToMarkdownPortable } from "./html-to-markdown";
 
 /** What the click was on. Mirrors the fields of `contextMenus.OnClickData`. */
 export type ContextMenuClick = {
@@ -108,6 +109,25 @@ export function resolveContextMenuAction(
       // an oversight.
       return NOTHING;
   }
+}
+
+/**
+ * Turn a saved selection into editor-ready content.
+ *
+ * The browser hands the context menu only plain text, so the caller asks the
+ * content script for the selected HTML and converts it with the same DOM-free
+ * converter the background uses for legacy content. If the page cannot supply
+ * HTML — restricted pages, stale content scripts, a selection in a closed
+ * shadow root — the plain text is still a valid snippet body.
+ */
+export function selectionContentFromHtml(
+  text: string,
+  html: string | null | undefined
+): string {
+  const fallback = text.trim();
+  if (!html || !html.trim()) return fallback;
+  const content = htmlToMarkdownPortable(html).trim();
+  return content || fallback;
 }
 
 /**

@@ -89,6 +89,20 @@ export default defineContentScript({
     // in production.
     onMessageFromSelf(MESSAGE.CONTENT_PING, () => ({ pong: true }));
 
+    // Save selection needs the live DOM selection, not the plain text Chrome
+    // puts on the click event. Only the page can serialise it; the background
+    // converts the HTML to Clipio Markdown with its DOM-free converter.
+    function selectedHtml(): string {
+      const selection = window.getSelection();
+      if (!selection || selection.rangeCount === 0) return "";
+      const holder = document.createElement("div");
+      holder.appendChild(selection.getRangeAt(0).cloneContents());
+      return holder.innerHTML;
+    }
+    onMessageFromSelf(MESSAGE.CONTENT_GET_SELECTION_HTML, () => ({
+      html: selectedHtml(),
+    }));
+
     // Dev only: test Sentry capture (message from options or keyboard shortcut)
     if ((import.meta.env.MODE as string) !== "production") {
       onMessageFromSelf(MESSAGE.SENTRY_TEST, () => {

@@ -66,6 +66,9 @@ describe("MESSAGE wire strings", () => {
     // renaming one breaks communication with nothing type-checked.
     expect(MESSAGE.MEDIA_GET).toBe("media:get");
     expect(MESSAGE.CONTENT_PING).toBe("content:ping");
+    expect(MESSAGE.CONTENT_GET_SELECTION_HTML).toBe(
+      "content:get-selection-html"
+    );
     expect(MESSAGE.CONTENT_GET_CACHE).toBe("content:get-cache");
     expect(MESSAGE.CACHE_REFRESH).toBe("cache:refresh");
     expect(MESSAGE.SENTRY_TEST).toBe("dev:sentry-test");

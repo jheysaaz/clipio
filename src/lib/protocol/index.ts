@@ -53,6 +53,14 @@ export const MESSAGE = {
   /** Options page → content script: is a content script alive in this tab? */
   CONTENT_PING: "content:ping",
   /**
+   * Background → content script: serialise the current page selection as HTML.
+   *
+   * `contextMenus.OnClickData` only carries plain `selectionText`. Reading the
+   * live selection in the page is the only way to keep bold, italic and line
+   * breaks when "Save selection" opens the editor.
+   */
+  CONTENT_GET_SELECTION_HTML: "content:get-selection-html",
+  /**
    * Content script → background: fetch the snippet cache on demand. Only
    * active tabs call this, so the full array is never broadcast to idle tabs.
    */
@@ -98,6 +106,8 @@ export type SentryRelayResponse = { ok: boolean };
 
 export type PingResponse = { pong: true };
 
+export type SelectionHtmlResponse = { html: string };
+
 export type ContentCacheResponse = {
   snippets: import("~/types").Snippet[];
   version: number;
@@ -116,6 +126,7 @@ export type CacheRefreshResponse = { count: number };
 export type ClipioProtocol = {
   [MESSAGE.MEDIA_GET]: (data: MediaGetPayload) => MediaGetResponse;
   [MESSAGE.CONTENT_PING]: () => PingResponse;
+  [MESSAGE.CONTENT_GET_SELECTION_HTML]: () => SelectionHtmlResponse;
   [MESSAGE.CONTENT_GET_CACHE]: () => ContentCacheResponse;
   [MESSAGE.SENTRY_TEST]: () => void;
   [MESSAGE.SENTRY_RELAY]: (data: SentryRelayPayload) => SentryRelayResponse;

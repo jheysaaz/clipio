@@ -21,7 +21,12 @@ import { initSentry, captureError, captureMessage } from "@/lib/sentry";
 import { registerSentryRelayListener } from "@/lib/sentry-relay";
 import { i18n } from "#i18n";
 import { buildUninstallUrl } from "@/lib/uninstall-url";
-import { MESSAGE, MediaNotFoundError, onMessageFromSelf } from "@/lib/protocol";
+import {
+  MESSAGE,
+  MediaNotFoundError,
+  onMessageFromSelf,
+  sendMessage,
+} from "@/lib/protocol";
 import { getMedia } from "@/storage/backends/media";
 import {
   publishContentCache,
@@ -40,6 +45,7 @@ import {
   popupRouteForAction,
   popupRouteForSnippet,
   resolveContextMenuAction,
+  selectionContentFromHtml,
   type ContextMenuAction,
 } from "@/lib/context-menu";
 import {
@@ -485,7 +491,7 @@ export default defineBackground(() => {
    * table can be asserted exhaustively — it is a file nothing measured until now,
    * and one of its branches had already shipped broken.
    */
-  browser.contextMenus.onClicked.addListener(async (info) => {
+  browser.contextMenus.onClicked.addListener(async (info, tab) => {
     let action: ContextMenuAction;
     try {
       action = resolveContextMenuAction({
@@ -509,15 +515,36 @@ export default defineBackground(() => {
         return;
 
       case "save-selection": {
+        // Keep the plain text from the click as the fallback. Chrome reports
+        // only `selectionText`, so formatting has to be read from the page
+        // while the selection is still live.
+        let content = action.text;
         try {
-          // Stash the selected text so the popup can pre-fill the draft
-          await contextMenuDraftItem.setValue(action.text);
+          if (tab?.id !== undefined && tab.id !== null) {
+            const { html } = await sendMessage(
+              MESSAGE.CONTENT_GET_SELECTION_HTML,
+              undefined,
+              tab.id
+            );
+            content = selectionContentFromHtml(action.text, html);
+          }
+        } catch (err) {
+          // Restricted pages and stale tabs have no content script to ask.
+          // That is the ordinary fallback path, not a failed save.
+          captureMessage("save selection used plain text", "info", {
+            error: err instanceof Error ? err.message : String(err),
+          });
+        }
+
+        try {
+          // Stash the editor-ready content so the popup can pre-fill the draft
+          await contextMenuDraftItem.setValue(content);
           await browser.storage.session.remove(CONTEXT_MENU_DRAFT_SESSION_KEY);
         } catch (err) {
           captureError(err, { action: "saveSelection.persistDraft" });
           try {
             await browser.storage.session.set({
-              [CONTEXT_MENU_DRAFT_SESSION_KEY]: action.text,
+              [CONTEXT_MENU_DRAFT_SESSION_KEY]: content,
             });
           } catch (sessionErr) {
             captureError(sessionErr, { action: "saveSelection.sessionDraft" });

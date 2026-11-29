@@ -10,6 +10,7 @@ import {
   popupRouteForAction,
   popupRouteForSnippet,
   resolveContextMenuAction,
+  selectionContentFromHtml,
   type ContextMenuAction,
 } from "./context-menu";
 import { CONTEXT_MENU } from "@/config/constants";
@@ -51,6 +52,32 @@ const PAGE = "https://example.com/some/page";
 function pathFromHash(hash: string): string {
   return hash.replace(/^#/, "");
 }
+
+describe("selectionContentFromHtml", () => {
+  it("keeps bold, italic and line breaks from page HTML", () => {
+    // The browser's selectionText would only carry "Bold italic second line".
+    // The page's HTML is what lets the editor reopen the same marks.
+    expect(
+      selectionContentFromHtml(
+        "Bold italic second line",
+        "<p><strong>Bold</strong> <em>italic</em><br>second line</p>"
+      )
+    ).toBe("**Bold** _italic_\nsecond line");
+  });
+
+  it("falls back to the click's plain text when there is no HTML", () => {
+    expect(selectionContentFromHtml("  plain  ", null)).toBe("plain");
+    expect(selectionContentFromHtml("  plain  ", "  ")).toBe("plain");
+  });
+
+  it("falls back when the HTML has no visible content", () => {
+    // A script-only range converts to nothing. Inventing an empty draft here
+    // would hide the selection Chrome did report.
+    expect(
+      selectionContentFromHtml("visible text", "<script>hidden</script>")
+    ).toBe("visible text");
+  });
+});
 
 describe("resolveContextMenuAction", () => {
   it("maps every clickable id to a distinct action", () => {
