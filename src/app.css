@@ -245,6 +245,59 @@
     overflow: hidden;
   }
 
+  /* Thin neutral scrollbars inside the popup only: the list and editor own
+     their scrolling, but both should read as one quiet surface. The standard
+     properties cover Firefox; the WebKit rules keep the same treatment on
+     Chromium and add a slightly stronger hover thumb. The track stays
+     transparent and the thumb is inset, so nothing reflows. */
+  body.popup-shell,
+  body.popup-shell * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(
+        in oklab,
+        var(--muted-foreground) 32%,
+        transparent
+      )
+      transparent;
+  }
+
+  body.popup-shell::-webkit-scrollbar,
+  body.popup-shell *::-webkit-scrollbar {
+    width: 0.5rem;
+    height: 0.5rem;
+  }
+
+  body.popup-shell::-webkit-scrollbar-track,
+  body.popup-shell *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  body.popup-shell::-webkit-scrollbar-thumb,
+  body.popup-shell *::-webkit-scrollbar-thumb {
+    background-color: color-mix(
+      in oklab,
+      var(--muted-foreground) 32%,
+      transparent
+    );
+    background-clip: padding-box;
+    border: 0.1875rem solid transparent;
+    border-radius: 1rem;
+  }
+
+  body.popup-shell::-webkit-scrollbar-thumb:hover,
+  body.popup-shell *::-webkit-scrollbar-thumb:hover {
+    background-color: color-mix(
+      in oklab,
+      var(--muted-foreground) 48%,
+      transparent
+    );
+  }
+
+  body.popup-shell::-webkit-scrollbar-corner,
+  body.popup-shell *::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
   code,
   pre {
     font-family: JetBrainsMono, ui-monospace, SFMono-Regular, Menlo, monospace;

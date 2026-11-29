@@ -414,6 +414,7 @@ describe("one editor, two data states", () => {
     // native title, so validation never repaints the field.
     expect(shortcut.className).toContain("border-0");
     expect(shortcut.className).not.toContain("border-b");
+    expect(shortcut.className).toContain("text-right");
     // The shared Input base ships aria-invalid variants; none may be applied
     // here, so only a bare destructive border class would be a regression.
     expect(shortcut.className).not.toMatch(

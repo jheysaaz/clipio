@@ -1243,7 +1243,7 @@ export default function SnippetEditor({
               placeholder={i18n.t("snippetEditor.shortcutPlaceholder")}
               aria-label={i18n.t("snippetEditor.shortcut")}
               title={shortcutError || i18n.t("snippetEditor.shortcutTip")}
-              className="editor-detail-enter h-8 w-auto min-w-[9ch] max-w-full shrink-0 overflow-hidden rounded-none border-0 bg-transparent px-0 text-left font-mono text-xs! text-ellipsis whitespace-nowrap shadow-none outline-none transition-colors [field-sizing:content] focus-visible:ring-0 placeholder:text-muted-foreground"
+              className="editor-detail-enter h-8 w-auto min-w-[9ch] max-w-full shrink-0 overflow-hidden rounded-none border-0 bg-transparent px-0 text-right font-mono text-xs! text-ellipsis whitespace-nowrap shadow-none outline-none transition-colors [field-sizing:content] focus-visible:ring-0 placeholder:text-muted-foreground"
             />
           </div>
         </div>
