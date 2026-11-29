@@ -1,18 +1,34 @@
 import { defineConfig } from "wxt";
 import tailwindcss from "@tailwindcss/vite";
 import { sentryVitePlugin } from "@sentry/vite-plugin";
+import { readFileSync } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 
-const sentryEnabled = !!process.env.SENTRY_AUTH_TOKEN;
+/**
+ * WXT loads this config before it reads any .env files. Reading the token at
+ * module scope would miss a token supplied in .env, so callers below resolve it
+ * only after WXT has populated process.env.
+ */
+function sentryAuthToken(): string | undefined {
+  return process.env.SENTRY_AUTH_TOKEN || undefined;
+}
+
+/** Matches the release the browser SDK reports at runtime. */
+function sentryRelease(): string {
+  const packageJson = JSON.parse(
+    readFileSync(path.resolve(process.cwd(), "package.json"), "utf8")
+  ) as { version?: string };
+  return process.env.WXT_SENTRY_RELEASE || packageJson.version || "dev";
+}
 
 // https://wxt.dev/api/config.html
 export default defineConfig({
   modules: ["@wxt-dev/module-react", "@wxt-dev/i18n/module"],
   srcDir: "src",
-  // Source maps and the Sentry plugin are only active when SENTRY_AUTH_TOKEN is
-  // present (i.e. CI / production builds). Without the token, no .map files are
-  // produced so WXT's printBuildSummary never tries to lstat them.
+  // Source maps and the Sentry plugin are only active on build commands with a
+  // token (see vite() below). Without the token, no .map files are produced so
+  // WXT's printBuildSummary never tries to lstat them.
   //
   // When Sentry IS active, its writeBundle hook uploads maps and then its
   // deleteArtifacts() is a no-op (filesToDeleteAfterUpload not set). But WXT's
@@ -21,7 +37,7 @@ export default defineConfig({
   // after via setImmediate (one event-loop turn after the Promise.all resolves).
   hooks: {
     "build:done": async (wxt, output) => {
-      if (!sentryEnabled) return;
+      if (wxt.config.command !== "build" || !sentryAuthToken()) return;
       const outDir = wxt.config.outDir;
       // Collect all .map filenames from the build output
       const mapFiles = output.steps
@@ -97,47 +113,49 @@ export default defineConfig({
       } as Record<string, unknown>,
     },
   },
-  vite: () => ({
-    plugins: [
-      tailwindcss(),
-      // Only include the Sentry plugin when the auth token is present.
-      // The plugin's renderChunk hook injects a debug-ID snippet that forces
-      // Rollup to generate .map files even when build.sourcemap is false, so we
-      // must not register it at all in dev / no-token builds.
-      ...(sentryEnabled
-        ? [
-            sentryVitePlugin({
-              org: process.env.SENTRY_ORG,
-              project: process.env.SENTRY_PROJECT,
-              authToken: process.env.SENTRY_AUTH_TOKEN,
-              release: {
-                // Use the manifest version (or explicit env var) as the Sentry
-                // release name so it matches the value set in BrowserClient at
-                // runtime. Fall back to "dev" so the CLI never receives an
-                // empty release name.
-                name: process.env.WXT_SENTRY_RELEASE || "dev",
-              },
-              sourcemaps: {
-                // Do NOT use filesToDeleteAfterUpload here — Sentry's
-                // writeBundle finally{} would delete .map files before WXT's
-                // printBuildSummary finishes reading them (ENOENT crash). The
-                // build:done hook above handles deletion instead.
-              },
-              telemetry: false,
-            }),
-          ]
-        : []),
-    ],
-    build: {
-      // Only emit source maps when Sentry will upload them (auth token present).
-      // Without the token sourcemap: false means no .map files are produced at
-      // all, so WXT's printBuildSummary never tries to lstat them.
-      sourcemap: sentryEnabled ? "hidden" : false,
-      // Slate/Plate and Radix have internal circular dependencies that break
-      // when forced into manual chunks. Let Rollup split automatically —
-      // it resolves init order correctly. The popup chunk (~512KB) is still
-      // well within extension store limits.
-      chunkSizeWarningLimit: 600,
-    },
-  }),
+  vite: (env) => {
+    const authToken = sentryAuthToken();
+    // The plugin's debug-ID injection forces Rollup to emit maps, so only
+    // register it on builds with a token. WXT calls this after loading .env,
+    // which is why the token is read here rather than at module scope.
+    const sentryEnabled = env.command === "build" && !!authToken;
+
+    return {
+      plugins: [
+        tailwindcss(),
+        ...(sentryEnabled
+          ? [
+              sentryVitePlugin({
+                org: process.env.SENTRY_ORG,
+                project: process.env.SENTRY_PROJECT,
+                authToken,
+                release: {
+                  // Runtime Sentry clients use WXT_SENTRY_RELEASE or the
+                  // extension version. Uploading under "dev" would leave the
+                  // shipped release without any maps.
+                  name: sentryRelease(),
+                },
+                sourcemaps: {
+                  // Do NOT use filesToDeleteAfterUpload here — Sentry's
+                  // writeBundle finally{} would delete .map files before WXT's
+                  // printBuildSummary finishes reading them (ENOENT crash). The
+                  // build:done hook above handles deletion instead.
+                },
+                telemetry: false,
+              }),
+            ]
+          : []),
+      ],
+      build: {
+        // Only emit source maps when Sentry will upload them. With no token,
+        // sourcemap: false means no .map files reach printBuildSummary at all.
+        sourcemap: sentryEnabled ? "hidden" : false,
+        // Slate/Plate and Radix have internal circular dependencies that break
+        // when forced into manual chunks. Let Rollup split automatically —
+        // it resolves init order correctly. The popup chunk (~512KB) is still
+        // well within extension store limits.
+        chunkSizeWarningLimit: 600,
+      },
+    };
+  },
 });
