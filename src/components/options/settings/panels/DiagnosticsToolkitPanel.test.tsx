@@ -34,7 +34,6 @@ vi.mock("@/components/options/collect-diagnostics", () => ({
   collectDiagnostics: mocks.collectDiagnostics,
 }));
 vi.mock("@/lib/sentry", () => ({ captureError: mocks.captureError }));
-
 import { DiagnosticsToolkitPanel } from "./DiagnosticsToolkitPanel";
 
 function makeSnapshot(): DiagnosticsSnapshot {

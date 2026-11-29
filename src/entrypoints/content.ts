@@ -1,8 +1,10 @@
+import { documentHasEditable, isEditableTarget } from "@/lib/editable";
 import { hasImagePlaceholder, extractImageIds } from "@/lib/media-placeholders";
 import { TIMING } from "@/config/constants";
 import {
-  cachedSnippetsItem,
+  cachedSnippetsVersionItem,
   confettiEnabledItem,
+  debugModeItem,
   blockedSitesItem,
   typingTimeoutItem,
   snippetPreviewEnabledItem,
@@ -237,6 +239,14 @@ export default defineContentScript({
     }
 
     let snippets: Snippet[] = [];
+    // Version the loaded cache was read at. 0 means "not loaded yet"; a
+    // loaded empty cache is 1+, because the writer increments before notifying.
+    let loadedCacheVersion = 0;
+    let activationPending: Promise<void> | null = null;
+    let cacheRefreshPending: Promise<void> | null = null;
+    // Only the benchmark enables this; no DOM write on a normal page.
+    let countIndexRebuilds = false;
+    let stopWatchingCacheVersion: (() => void) | null = null;
     let typingTimer: ReturnType<typeof setTimeout> | null = null;
     let TYPING_TIMEOUT: number = TIMING.TYPING_TIMEOUT; // overridable via typingTimeoutItem
     let isExtensionValid = true;
@@ -262,7 +272,50 @@ export default defineContentScript({
 
     function rebuildShortcutIndex() {
       shortcutIndex = buildShortcutIndex(snippets);
+      if (countIndexRebuilds) {
+        const previous = Number(
+          document.documentElement.dataset.clipioIndexRebuilds ?? "0"
+        );
+        document.documentElement.dataset.clipioIndexRebuilds = String(
+          previous + 1
+        );
+      }
       debugLog("index:rebuild", { count: snippets.length }).catch(() => {});
+    }
+
+    /**
+     * Load the cache and start watching its version. Idempotent and shared
+     * between the focus handler and the first-focus check at init.
+     */
+    function activateCache(): Promise<void> {
+      if (activationPending) return activationPending;
+      // Install the watcher only once, and only for tabs that actually became
+      // editable. An idle tab then has no listener at all, so the full-array
+      // write (which Chrome still broadcasts to storage) is never parsed
+      // there. This closure is stable for the life of the content script.
+      if (!stopWatchingCacheVersion) {
+        stopWatchingCacheVersion = cachedSnippetsVersionItem.watch(
+          (version: number) => {
+            if (!checkExtensionContext()) return;
+            if (version <= loadedCacheVersion) return;
+            if (!documentHasEditable(document)) return; // refresh on activation
+            void refreshCache();
+          }
+        );
+      }
+      activationPending = loadSnippets().finally(() => {
+        activationPending = null;
+      });
+      return activationPending;
+    }
+
+    /** Re-read the cache only when a version change actually reached us. */
+    function refreshCache(): Promise<void> {
+      if (cacheRefreshPending) return cacheRefreshPending;
+      cacheRefreshPending = loadSnippets().finally(() => {
+        cacheRefreshPending = null;
+      });
+      return cacheRefreshPending;
     }
 
     // Check if extension context is still valid
@@ -288,9 +341,17 @@ export default defineContentScript({
       }
 
       try {
-        const cached = await cachedSnippetsItem.getValue();
+        // Fetch the library on demand from the background. It lives in IDB
+        // rather than storage.local so idle tabs never receive the array.
+        const { snippets: cached, version } = await sendMessage(
+          MESSAGE.CONTENT_GET_CACHE
+        );
         snippets = cached;
+        loadedCacheVersion = version;
         rebuildShortcutIndex();
+        // Distinct from data-clipio-ready: listeners are bound at init, but
+        // the library is loaded only once an editable receives focus.
+        document.documentElement.dataset.clipioCacheReady = "true";
       } catch (error) {
         if (
           error instanceof Error &&
@@ -893,6 +954,13 @@ export default defineContentScript({
     // ── Init: storage watchers + document listeners ───────────────────
     async function initialize() {
       if (!checkExtensionContext()) return;
+      // Diagnostic hook for scripts/bench-cache-fanout.mjs. Gated on the
+      // existing debug flag so a normal page carries no counter attribute.
+      try {
+        countIndexRebuilds = await debugModeItem.getValue();
+      } catch {
+        countIndexRebuilds = false;
+      }
       // Read confetti preference
       try {
         confettiEnabled = await confettiEnabledItem.getValue();
@@ -933,7 +1001,12 @@ export default defineContentScript({
         });
       }
 
-      await loadSnippets();
+      // Only read/index the library on pages the user can actually type in.
+      // Idle/read-only tabs then carry no cache watcher either, so a write
+      // never fans out to them.
+      if (documentHasEditable(document)) {
+        await activateCache();
+      }
 
       // Initialize preview UI only when preview is enabled AND this host is
       // not blocked. On a blocked site we inject nothing at all — otherwise
@@ -963,6 +1036,17 @@ export default defineContentScript({
       }
 
       registerRuntimeListeners();
+
+      // An editor can appear after init (SPAs, late-rendered modals). Activate
+      // on the first focus of one; the check itself is a few property reads.
+      document.addEventListener(
+        "focusin",
+        (event) => {
+          if (!isEditableTarget(event.target)) return;
+          void activateCache();
+        },
+        true
+      );
 
       // Readiness marker: input listeners are bound only after init (e2e waits on this).
       document.documentElement.setAttribute("data-clipio-ready", "true");
@@ -1432,13 +1516,6 @@ export default defineContentScript({
         },
         true
       );
-
-      // Watch for snippet cache and confetti preference changes
-      cachedSnippetsItem.watch((newSnippets: Snippet[]) => {
-        if (!checkExtensionContext()) return;
-        snippets = newSnippets;
-        rebuildShortcutIndex();
-      });
 
       confettiEnabledItem.watch((newVal: boolean) => {
         if (!checkExtensionContext()) return;

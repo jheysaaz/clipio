@@ -13,8 +13,8 @@ import {
   getStorageStatus,
   storageManager,
 } from "@/storage";
+import { readContentCache } from "@/storage/backends/content-cache";
 import {
-  cachedSnippetsItem,
   debugLogItem,
   debugModeItem,
   giphyApiKeyItem,
@@ -126,8 +126,14 @@ export async function collectDiagnostics(
       () => getStorageStatus()
     ),
     readSource("snippets", errors, [] as unknown[], () => getSnippets()),
-    readSource("cachedSnippets", errors, [] as unknown[], () =>
-      cachedSnippetsItem.getValue()
+    readSource(
+      "cachedSnippets",
+      errors,
+      [] as unknown[],
+      async () =>
+        // The live cache moved to IDB. Diagnostics must report what content
+        // scripts actually read, not the legacy key left behind for migration.
+        (await readContentCache()) ?? []
     ),
     readSource("backup", errors, { snippetCount: 0 }, () => getBackupInfo()),
     readSource("corruptKeys", errors, [] as string[], () =>

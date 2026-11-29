@@ -10,6 +10,8 @@ import {
   waitForContentScriptReady,
   waitForExtensionStorageApi,
 } from "./helpers/content-script.js";
+import { readCachedSnippets } from "./helpers/storage.js";
+import type { Snippet } from "../src/types/index.js";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -127,5 +129,80 @@ test.describe("Cross-Context Communication", () => {
 
     await contentPage.close();
     await optionsPage.close();
+  });
+
+  test("options page republishes the content cache on demand", async ({
+    storageHelper,
+    optionsPage,
+  }) => {
+    await storageHelper.clearAll();
+
+    const now = "2026-01-02T03:04:05.000Z";
+    const fresh: Snippet = {
+      id: "manual-refresh-fresh",
+      label: "Fresh from the library",
+      content: "fresh",
+      shortcut: "/fresh",
+      createdAt: now,
+      updatedAt: now,
+    };
+    const stale: Snippet = {
+      ...fresh,
+      id: "manual-refresh-stale",
+      label: "Stale cache",
+    };
+
+    // Local mode keeps the authoritative library in storage.local, so seeding
+    // it cannot fire the background's sync-change debounce. The IDB cache
+    // deliberately holds a different snippet: only a real refresh can replace
+    // it, and reading back the same value would prove nothing.
+    await optionsPage.evaluate(
+      async ({ fresh, stale }) => {
+        const ext = (globalThis as any).chrome ?? (globalThis as any).browser;
+        await ext.storage.local.set({
+          storageMode: "local",
+          snippets: [fresh],
+          cachedSnippetsVersion: 41,
+        });
+
+        await new Promise<void>((resolve, reject) => {
+          const request = indexedDB.open("clipio-content-cache", 1);
+          request.onupgradeneeded = () => {
+            const db = request.result;
+            if (!db.objectStoreNames.contains("cache")) {
+              db.createObjectStore("cache", { keyPath: "id" });
+            }
+          };
+          request.onerror = () => reject(request.error);
+          request.onsuccess = () => {
+            const db = request.result;
+            const tx = db.transaction("cache", "readwrite");
+            tx.objectStore("cache").put({ id: "current", snippets: [stale] });
+            tx.oncomplete = () => {
+              db.close();
+              resolve();
+            };
+            tx.onerror = () => {
+              db.close();
+              reject(tx.error);
+            };
+          };
+        });
+      },
+      { fresh, stale }
+    );
+
+    expect(await readCachedSnippets(optionsPage)).toEqual([stale]);
+
+    await optionsPage.getByTestId("options-nav-diagnostics").click();
+    await optionsPage.getByTestId("button-refresh-cache").click();
+
+    // The in-flight spinner also has role=status, so address the provider's
+    // stable live-region attribute instead of the role.
+    await expect(optionsPage.locator('[aria-live="polite"]')).toContainText(
+      "Cache refreshed with 1 snippet"
+    );
+    expect(await readCachedSnippets(optionsPage)).toEqual([fresh]);
+    expect(await storageHelper.getLocal("cachedSnippetsVersion")).toBe(42);
   });
 });

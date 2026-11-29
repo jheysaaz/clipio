@@ -44,6 +44,18 @@ export const cachedSnippetsItem = storage.defineItem<Snippet[]>(
 );
 
 /**
+ * Monotonic signal that `cachedSnippets` changed. Content scripts watch this
+ * tiny value instead of the full array: Chrome still delivers every storage
+ * change to every listener, so watching the array makes N tabs parse and deep-
+ * compare the whole library on each write. A changed version means "re-read
+ * the cache", which only active tabs need to do.
+ */
+export const cachedSnippetsVersionItem = storage.defineItem<number>(
+  "local:cachedSnippetsVersion",
+  { defaultValue: 0 }
+);
+
+/**
  * In-progress editor drafts, keyed by snippet id (including provisional ids).
  * Local-only: never synced, exported, imported, indexed or cached.
  */

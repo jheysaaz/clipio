@@ -1,23 +1,32 @@
 /**
- * Direct tests for the content-script health check.
+ * Direct tests for the content actions.
  *
- * The panel's decisions are all in `ping`: which tab is eligible, whether the
- * content script answered, and how a thrown query differs from a rejected
- * message. Both browser APIs are stubbed at the boundary and restored after
- * each test.
+ * The panel owns two jobs: deciding whether the ping has a live content-script
+ * listener, and reporting whether a cache refresh actually republished the
+ * library. Both browser APIs are stubbed at the boundary and restored after
+ * each test. The grouping itself is asserted through its heading and test ids,
+ * not through translated copy the user can change.
  */
 
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   sendMessage: vi.fn(),
+  captureError: vi.fn(),
 }));
 
 vi.mock("@/lib/protocol", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/protocol")>();
   return { ...actual, sendMessage: mocks.sendMessage };
 });
+vi.mock("@/lib/sentry", () => ({ captureError: mocks.captureError }));
 import {
   FeedbackBanner,
   FeedbackProvider,
@@ -44,14 +53,38 @@ const pingButton = () =>
 beforeEach(() => {
   mockTabs.query.mockReset().mockResolvedValue([]);
   mocks.sendMessage.mockReset().mockResolvedValue({ pong: true });
+  mocks.captureError.mockReset();
 });
 
 afterEach(() => {
   mockTabs.query.mockReset().mockResolvedValue([]);
   mocks.sendMessage.mockReset();
+  mocks.captureError.mockReset();
 });
 
 describe("DiagnosticsPanel", () => {
+  it("groups the cache refresh and the health check in one explained section", () => {
+    renderPanel();
+
+    const section = screen.getByTestId("section-content-actions");
+    expect(
+      within(section).getByRole("heading", {
+        name: i18n.t("options.developers.contentActions.title"),
+      })
+    ).toBeInTheDocument();
+    expect(
+      within(section).getByText(
+        i18n.t("options.developers.contentActions.description")
+      )
+    ).toBeInTheDocument();
+    expect(
+      within(section).getByTestId("button-refresh-cache")
+    ).toBeInTheDocument();
+    expect(
+      within(section).getByTestId("card-content-script-health")
+    ).toContainElement(pingButton());
+  });
+
   it("reports no eligible tab when every tab is internal or id-less", async () => {
     mockTabs.query.mockResolvedValue([
       { id: 1, url: "chrome://extensions/" },
@@ -165,6 +198,71 @@ describe("DiagnosticsPanel", () => {
     await waitFor(() => expect(pingButton()).toBeEnabled());
     expect(screen.getByRole("status")).toHaveTextContent(
       i18n.t("options.developers.contentScriptHealth.pong")
+    );
+  });
+
+  it("refreshes the content cache and reports how many snippets it republished", async () => {
+    mocks.sendMessage.mockResolvedValue({ count: 7 });
+    renderPanel();
+
+    fireEvent.click(screen.getByTestId("button-refresh-cache"));
+
+    await waitFor(() =>
+      expect(mocks.sendMessage).toHaveBeenCalledWith(MESSAGE.CACHE_REFRESH)
+    );
+    expect(screen.getByRole("status")).toHaveTextContent(
+      i18n.t("options.developers.contentActions.cacheRefreshed", 7)
+    );
+    // The refresh must not borrow the ping button's confirmation state: that
+    // would claim a content script answered when only the cache was rewritten.
+    expect(pingButton()).toHaveTextContent(
+      i18n.t("options.developers.contentScriptHealth.pingButton")
+    );
+  });
+
+  it("reports a failed cache refresh without claiming success", async () => {
+    const failure = new Error("cache write denied");
+    mocks.sendMessage.mockRejectedValue(failure);
+    renderPanel();
+
+    fireEvent.click(screen.getByTestId("button-refresh-cache"));
+
+    await waitFor(() =>
+      expect(mocks.captureError).toHaveBeenCalledWith(failure, {
+        action: "refreshContentCache",
+      })
+    );
+    expect(screen.getByTestId("feedback-banner")).toHaveTextContent(
+      i18n.t("options.developers.contentActions.cacheRefreshFailed")
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      i18n.t("options.developers.contentActions.cacheRefreshFailed")
+    );
+    // The provider always renders the live region; on failure it must simply
+    // carry no success announcement.
+    expect(screen.getByRole("status").textContent).toBe("");
+  });
+
+  it("disables the refresh button while a refresh is in flight", async () => {
+    let resolveRefresh: (value: { count: number }) => void = () => {};
+    mocks.sendMessage.mockReturnValue(
+      new Promise<{ count: number }>((resolve) => {
+        resolveRefresh = resolve;
+      })
+    );
+    renderPanel();
+
+    fireEvent.click(screen.getByTestId("button-refresh-cache"));
+
+    expect(
+      screen.getByRole("button", {
+        name: i18n.t("options.developers.contentActions.refreshingCache"),
+      })
+    ).toBeDisabled();
+
+    resolveRefresh({ count: 3 });
+    await waitFor(() =>
+      expect(screen.getByTestId("button-refresh-cache")).toBeEnabled()
     );
   });
 });

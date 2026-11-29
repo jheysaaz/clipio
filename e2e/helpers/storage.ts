@@ -43,7 +43,36 @@ export async function seedSnippets(
       syncEntries[`snip:${s.id}`] = s;
     }
     await ext.storage.sync.set(syncEntries);
-    await ext.storage.local.set({ cachedSnippets: snips });
+    await new Promise<void>((resolve, reject) => {
+      const request = indexedDB.open("clipio-content-cache", 1);
+      request.onupgradeneeded = () => {
+        const db = request.result;
+        if (!db.objectStoreNames.contains("cache")) {
+          db.createObjectStore("cache", { keyPath: "id" });
+        }
+      };
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => {
+        const db = request.result;
+        const tx = db.transaction("cache", "readwrite");
+        tx.objectStore("cache").put({ id: "current", snippets: snips });
+        tx.oncomplete = () => {
+          db.close();
+          resolve();
+        };
+        tx.onerror = () => {
+          db.close();
+          reject(tx.error);
+        };
+      };
+    });
+    const { cachedSnippetsVersion = 0 } = await ext.storage.local.get(
+      "cachedSnippetsVersion"
+    );
+    await ext.storage.local.set({
+      cachedSnippets: snips,
+      cachedSnippetsVersion: cachedSnippetsVersion + 1,
+    });
   }, snippets);
 }
 
@@ -61,13 +90,34 @@ export async function readSyncSnippets(page: Page): Promise<Snippet[]> {
 }
 
 /**
- * Read the cached snippets from local storage.
+ * Read the live cached snippets from the IDB-backed content cache.
  */
 export async function readCachedSnippets(page: Page): Promise<Snippet[]> {
   return page.evaluate(async () => {
-    const ext = (globalThis as any).chrome ?? (globalThis as any).browser;
-    const result = await ext.storage.local.get("cachedSnippets");
-    return (result.cachedSnippets as Snippet[]) ?? [];
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open("clipio-content-cache", 1);
+      request.onupgradeneeded = () => {
+        const opened = request.result;
+        if (!opened.objectStoreNames.contains("cache")) {
+          opened.createObjectStore("cache", { keyPath: "id" });
+        }
+      };
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => resolve(request.result);
+    });
+    try {
+      return await new Promise<Snippet[]>((resolve, reject) => {
+        const request = db
+          .transaction("cache", "readonly")
+          .objectStore("cache")
+          .get("current");
+        request.onsuccess = () =>
+          resolve((request.result?.snippets as Snippet[]) ?? []);
+        request.onerror = () => reject(request.error);
+      });
+    } finally {
+      db.close();
+    }
   });
 }
 
@@ -79,6 +129,13 @@ export async function clearAllStorage(page: Page): Promise<void> {
     const ext = (globalThis as any).chrome ?? (globalThis as any).browser;
     await ext.storage.sync.clear();
     await ext.storage.local.clear();
+    await new Promise<void>((resolve, reject) => {
+      const request = indexedDB.deleteDatabase("clipio-content-cache");
+      request.onsuccess = () => resolve();
+      request.onerror = () => reject(request.error);
+      request.onblocked = () =>
+        reject(new Error("content cache delete blocked"));
+    });
   });
 }
 

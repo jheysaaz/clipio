@@ -62,6 +62,8 @@ import * as items from "./items";
 const EXPECTED: Record<string, unknown> = {
   "local:snippets": [],
   "local:cachedSnippets": [],
+  // Tiny broadcast signal only: the payload lives in a dedicated IDB store.
+  "local:cachedSnippetsVersion": 0,
   // Autosave bookkeeping. Local-only: never synced, exported, backed up or
   // cached for the content script (ADR 0015).
   "local:editorDrafts": {},

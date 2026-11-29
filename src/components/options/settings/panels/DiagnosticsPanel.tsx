@@ -1,24 +1,30 @@
 /**
- * Diagnostics — the content-script health check.
+ * Content actions — the controls that act on open tabs.
  *
- * The debug switch, the Giphy key and the log itself are separate: the switch
- * and key are registry rows (so they are searchable), and the log renders
- * below them in `SectionFooter`.
+ * Refreshing the cache and pinging a content script are grouped because they
+ * answer the same question: "is Clipio available in my open tabs?" The snapshot
+ * toolkit above is about collecting a report, so a separator keeps those
+ * different jobs apart. The debug switch and log stay registry-driven and sit
+ * below the rows in `SectionFooter`.
  */
 
 import { useState } from "react";
+import { RefreshCw } from "lucide-react";
 
 import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { useControlConfirmation } from "@/components/feedback/use-control-confirmation";
 import { Button } from "@/components/ui/button";
 import { ControlConfirmation } from "@/components/ui/control-confirmation";
+import { Icon } from "@/components/ui/icon";
 import { Spinner } from "@/components/ui/spinner";
 import { isDiagnosableTab } from "@/lib/diagnostics";
 import { MESSAGE, sendMessage } from "@/lib/protocol";
+import { captureError } from "@/lib/sentry";
 import { i18n } from "#i18n";
 
 export function DiagnosticsPanel() {
   const [pinging, setPinging] = useState(false);
+  const [cacheBusy, setCacheBusy] = useState(false);
   const { confirmed, show, reset } = useControlConfirmation();
   const { announce, showBanner, dismissBanner } = useFeedback();
 
@@ -34,6 +40,14 @@ export function DiagnosticsPanel() {
 
   const succeed = (message: string) => {
     show();
+    announce(message);
+    dismissBanner("diagnostics", { runOnDismiss: false });
+  };
+
+  // A refresh has no icon to flip: the confirmation state belongs to the ping
+  // button, so reusing it would claim a content script answered when only the
+  // cache was rewritten. A live announcement is the right feedback here.
+  const announceRefresh = (message: string) => {
     announce(message);
     dismissBanner("diagnostics", { runOnDismiss: false });
   };
@@ -72,45 +86,97 @@ export function DiagnosticsPanel() {
     }
   };
 
+  const refreshCache = async () => {
+    setCacheBusy(true);
+    try {
+      const { count } = await sendMessage(MESSAGE.CACHE_REFRESH);
+      announceRefresh(
+        i18n.t("options.developers.contentActions.cacheRefreshed", count)
+      );
+    } catch (error) {
+      captureError(error, { action: "refreshContentCache" });
+      fail(i18n.t("options.developers.contentActions.cacheRefreshFailed"));
+    } finally {
+      setCacheBusy(false);
+    }
+  };
+
   return (
-    <div className="mb-6" data-testid="card-content-script-health">
+    <section
+      className="mb-6"
+      aria-labelledby="content-actions-heading"
+      data-testid="section-content-actions"
+    >
       <div className="mb-3">
-        <h2 className="text-sm font-medium text-foreground">
-          {i18n.t("options.developers.contentScriptHealth.title")}
+        <h2
+          id="content-actions-heading"
+          className="text-sm font-medium text-foreground"
+        >
+          {i18n.t("options.developers.contentActions.title")}
         </h2>
         <p className="mt-0.5 text-xs text-muted-foreground">
-          {i18n.t("options.developers.contentScriptHealth.description")}
+          {i18n.t("options.developers.contentActions.description")}
         </p>
       </div>
-      <Button
-        size="sm"
-        variant="outline"
-        className="h-8"
-        onClick={ping}
-        disabled={pinging}
-        // The spinner carries its own accessible name; without this the button
-        // would be announced as "Loading… Pinging…" instead of its visible label.
-        aria-label={
-          pinging
-            ? i18n.t("options.developers.contentScriptHealth.pinging")
-            : undefined
-        }
+      <div
+        className="flex flex-wrap items-center gap-2"
+        data-testid="card-content-script-health"
       >
-        {pinging ? (
-          <>
-            <Spinner className="mr-1.5 size-3.5 motion-reduce:hidden" />
-            {i18n.t("options.developers.contentScriptHealth.pinging")}
-          </>
-        ) : (
-          i18n.t("options.developers.contentScriptHealth.pingButton")
+        <Button
+          size="sm"
+          variant="default"
+          className="h-8"
+          onClick={ping}
+          disabled={pinging}
+          // The spinner carries its own accessible name; without this the button
+          // would be announced as "Loading… Pinging…" instead of its visible label.
+          aria-label={
+            pinging
+              ? i18n.t("options.developers.contentScriptHealth.pinging")
+              : undefined
+          }
+        >
+          {pinging ? (
+            <>
+              <Spinner className="mr-1.5 size-3.5 motion-reduce:hidden" />
+              {i18n.t("options.developers.contentScriptHealth.pinging")}
+            </>
+          ) : (
+            i18n.t("options.developers.contentScriptHealth.pingButton")
+          )}
+        </Button>
+        <Button
+          size="sm"
+          variant="default"
+          className="h-8"
+          onClick={refreshCache}
+          disabled={cacheBusy}
+          data-testid="button-refresh-cache"
+          aria-label={
+            cacheBusy
+              ? i18n.t("options.developers.contentActions.refreshingCache")
+              : undefined
+          }
+        >
+          {cacheBusy ? (
+            <>
+              <Spinner className="mr-1.5 size-3.5 motion-reduce:hidden" />
+              {i18n.t("options.developers.contentActions.refreshingCache")}
+            </>
+          ) : (
+            <>
+              <Icon icon={RefreshCw} className="mr-1.5" />
+              {i18n.t("options.developers.contentActions.refreshCache")}
+            </>
+          )}
+        </Button>
+        {confirmed && (
+          <ControlConfirmation
+            label={i18n.t("options.developers.contentScriptHealth.pong")}
+            className="ml-2 self-center"
+          />
         )}
-      </Button>
-      {confirmed && (
-        <ControlConfirmation
-          label={i18n.t("options.developers.contentScriptHealth.pong")}
-          className="ml-2 self-center"
-        />
-      )}
-    </div>
+      </div>
+    </section>
   );
 }

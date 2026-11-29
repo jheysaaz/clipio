@@ -115,7 +115,7 @@ export function DiagnosticsToolkitPanel() {
       <div className="flex flex-wrap items-center gap-2">
         <Button
           size="sm"
-          variant="outline"
+          variant="default"
           className="h-8"
           onClick={collect}
           disabled={busy}

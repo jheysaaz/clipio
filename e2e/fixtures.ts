@@ -70,6 +70,10 @@ export type ClipioFixtures = {
 
 const EXTENSION_PATH = path.resolve(".output/chrome-mv3");
 
+/** Mirrors src/storage/backends/content-cache.ts; evaluate() cannot close over imports. */
+const CONTENT_CACHE_DB = "clipio-content-cache";
+const CONTENT_CACHE_STORE = "cache";
+
 // ---------------------------------------------------------------------------
 // Helper: extract extension ID from service worker
 // ---------------------------------------------------------------------------
@@ -266,7 +270,12 @@ export const test = base.extend<ClipioFixtures>({
       seedSnippets: async (snippets: Snippet[]) => {
         await withExtensionStorage(
           context,
-          async (snips: Snippet[]) => {
+          async (input: {
+            snips: Snippet[];
+            dbName: string;
+            storeName: string;
+          }) => {
+            const { snips, dbName, storeName } = input;
             // Write each snippet as snip:{id} in sync storage
             const syncEntries: Record<string, Snippet> = {};
             for (const s of snips) {
@@ -276,10 +285,49 @@ export const test = base.extend<ClipioFixtures>({
             const ext =
               (globalThis as any).chrome ?? (globalThis as any).browser;
             await ext.storage.sync.set(syncEntries);
-            // Also update the local cache used by the content script
-            await ext.storage.local.set({ cachedSnippets: snips });
+            // Seed the live IDB payload, not just the legacy key: tests must
+            // exercise the same read path production content scripts use.
+            await new Promise<void>((resolve, reject) => {
+              const request = indexedDB.open(dbName, 1);
+              request.onupgradeneeded = () => {
+                const db = request.result;
+                if (!db.objectStoreNames.contains(storeName)) {
+                  db.createObjectStore(storeName, { keyPath: "id" });
+                }
+              };
+              request.onerror = () => reject(request.error);
+              request.onsuccess = () => {
+                const db = request.result;
+                const tx = db.transaction(storeName, "readwrite");
+                tx.objectStore(storeName).put({
+                  id: "current",
+                  snippets: snips,
+                });
+                const finish = (error?: unknown) => {
+                  db.close();
+                  if (error) reject(error);
+                  else resolve();
+                };
+                tx.oncomplete = () => finish();
+                tx.onerror = () => finish(tx.error);
+                tx.onabort = () => finish(tx.error);
+              };
+            });
+            const { cachedSnippetsVersion = 0 } = await ext.storage.local.get(
+              "cachedSnippetsVersion"
+            );
+            await ext.storage.local.set({
+              // Keep the legacy key for helpers that still read it, but the
+              // version now signals the IDB payload above.
+              cachedSnippets: snips,
+              cachedSnippetsVersion: cachedSnippetsVersion + 1,
+            });
           },
-          snippets
+          {
+            snips: snippets,
+            dbName: CONTENT_CACHE_DB,
+            storeName: CONTENT_CACHE_STORE,
+          }
         );
       },
 
@@ -330,13 +378,23 @@ export const test = base.extend<ClipioFixtures>({
       clearAll: async () => {
         await withExtensionStorage(
           context,
-          async () => {
+          async (dbName: string) => {
             const ext =
               (globalThis as any).chrome ?? (globalThis as any).browser;
             await ext.storage.sync.clear();
             await ext.storage.local.clear();
+            // The content cache is IDB-backed now; clearing storage.local
+            // alone would leave the next test reading the previous one's
+            // snippets. Production closes its connection after each read.
+            await new Promise<void>((resolve, reject) => {
+              const request = indexedDB.deleteDatabase(dbName);
+              request.onsuccess = () => resolve();
+              request.onerror = () => reject(request.error);
+              request.onblocked = () =>
+                reject(new Error("content cache delete blocked"));
+            });
           },
-          undefined
+          CONTENT_CACHE_DB
         );
 
         // The tour is not snippet state, so clearing snippet storage must not

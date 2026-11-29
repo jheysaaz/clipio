@@ -66,6 +66,8 @@ describe("MESSAGE wire strings", () => {
     // renaming one breaks communication with nothing type-checked.
     expect(MESSAGE.MEDIA_GET).toBe("media:get");
     expect(MESSAGE.CONTENT_PING).toBe("content:ping");
+    expect(MESSAGE.CONTENT_GET_CACHE).toBe("content:get-cache");
+    expect(MESSAGE.CACHE_REFRESH).toBe("cache:refresh");
     expect(MESSAGE.SENTRY_TEST).toBe("dev:sentry-test");
     expect(MESSAGE.SENTRY_RELAY).toBe("sentry:relay");
     expect(MESSAGE.POPUP_SNIPPET).toBe("popup:open-snippet");
@@ -161,6 +163,17 @@ describe("onMessageFromSelf — sender enforcement", () => {
     expect(handler).not.toHaveBeenCalled();
   });
 
+  it("does not refresh the content cache for a foreign sender", async () => {
+    // A page must not be able to make the service worker republish the whole
+    // library — that would be a cheap way to force repeated full-cache writes.
+    const handler = vi.fn(() => ({ count: 3 }));
+    onMessageFromSelf(MESSAGE.CACHE_REFRESH, handler);
+
+    await sendFromHostilePage(MESSAGE.CACHE_REFRESH);
+
+    expect(handler).not.toHaveBeenCalled();
+  });
+
   it("does not open a popup snippet for a foreign sender", async () => {
     // A page must not be able to drive the extension's UI or its tab fallback.
     const handler = vi.fn(() => ({ ok: true }) as const);
@@ -211,6 +224,14 @@ describe("protocol round trips", () => {
     await expect(
       sendMessage(MESSAGE.POPUP_SNIPPET, { snippetId: "snip-1" })
     ).resolves.toEqual({ ok: true });
+  });
+
+  it("returns the republished snippet count from a manual cache refresh", async () => {
+    onMessageFromSelf(MESSAGE.CACHE_REFRESH, () => ({ count: 42 }));
+
+    await expect(sendMessage(MESSAGE.CACHE_REFRESH)).resolves.toEqual({
+      count: 42,
+    });
   });
 
   it("carries a null alt through without the caller substituting a default", async () => {

@@ -17,7 +17,10 @@ import {
   cursorSnippet,
   makeSnippet,
 } from "./helpers/snippets.js";
-import { waitForContentScriptReady } from "./helpers/content-script.js";
+import {
+  activateCache,
+  waitForContentScriptReady,
+} from "./helpers/content-script.js";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -47,6 +50,10 @@ async function setupTestPage(
   await testPage.reload();
   await testPage.waitForLoadState("domcontentloaded");
   await waitForContentScriptReady(testPage);
+
+  // The library is loaded lazily on first focus of an editable. Focus a field
+  // and wait for the real load to finish so typing never races the fetch.
+  await activateCache(testPage);
 }
 
 /**
@@ -464,6 +471,7 @@ test.describe("Content Script Expansion", () => {
     await testPage.reload();
     await testPage.waitForLoadState("domcontentloaded");
     await waitForContentScriptReady(testPage);
+    await activateCache(testPage);
 
     await popupPage.reload();
     await expect(popupPage.getByTestId("add-snippet")).toBeVisible();
@@ -508,6 +516,7 @@ test.describe("Content Script Expansion", () => {
     await testPage.reload();
     await testPage.waitForLoadState("domcontentloaded");
     await waitForContentScriptReady(testPage);
+    await activateCache(testPage);
 
     await popupPage.reload();
     await expect(popupPage.getByTestId("snippet-list-item")).toBeVisible();

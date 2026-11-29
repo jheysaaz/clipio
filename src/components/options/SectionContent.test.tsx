@@ -58,21 +58,20 @@ describe("SectionContent", () => {
     }
   });
 
-  it("renders the snapshot toolkit before the health check in Diagnostics", () => {
+  it("separates the snapshot toolkit from the grouped content actions", () => {
     const { container, unmount } = render(
       <SectionContent section="diagnostics" />
     );
 
     expect(screen.getByTestId("child-diagnostics-toolkit")).toBeInTheDocument();
     expect(screen.getByTestId("child-diagnostics")).toBeInTheDocument();
-    expect(container.firstElementChild).toHaveAttribute(
-      "data-testid",
-      "child-diagnostics-toolkit"
-    );
-    expect(container.lastElementChild).toHaveAttribute(
-      "data-testid",
-      "child-diagnostics"
-    );
+    // The separator is the boundary between "collect a report" and "act on
+    // open tabs"; its position is what the test pins, not its styling.
+    expect(screen.getByRole("separator")).toBeInTheDocument();
+    const [toolkit, separator, contentActions] = Array.from(container.children);
+    expect(toolkit).toHaveAttribute("data-testid", "child-diagnostics-toolkit");
+    expect(separator).toHaveAttribute("role", "separator");
+    expect(contentActions).toHaveAttribute("data-testid", "child-diagnostics");
     unmount();
   });
 
