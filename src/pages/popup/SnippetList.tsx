@@ -15,6 +15,14 @@ import { i18n } from "#i18n";
 
 import SnippetListItem from "@/components/SnippetListItem";
 import type { Snippet, SnippetFormData } from "@/types";
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuTrigger,
+} from "@/components/ui/context-menu";
+import { stripInlineMarkdownMarks } from "@/lib/markdown";
 import { scrollTopForRow, virtualRange } from "@/lib/virtual-list";
 
 /** Row (3rem) + the gap below it (0.5rem), both relative units. */
@@ -38,6 +46,8 @@ export type SnippetListProps = {
   draft: SnippetFormData;
   /** Changes when the query changes, so the list starts from the top again. */
   resetKey: string;
+  onDuplicate: (snippet: Snippet) => void | Promise<void>;
+  onDelete: (snippetId: string) => void | Promise<void>;
 };
 
 export function SnippetList({
@@ -47,6 +57,8 @@ export function SnippetList({
   isCreating,
   draft,
   resetKey,
+  onDuplicate,
+  onDelete,
 }: SnippetListProps) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const [scrollTop, setScrollTop] = useState(0);
@@ -152,14 +164,62 @@ export function SnippetList({
         </div>
         <div style={{ height: range.paddingTop }} />
         {rows.map((snippet) => (
-          <div key={snippet.id} className="flex h-14 items-center">
-            <SnippetListItem
-              snippet={snippet}
-              snippetId={`snippet-${snippet.id}`}
-              isSelected={selectedId === snippet.id && !isCreating}
-              onClick={() => onSelect(snippet.id)}
-            />
-          </div>
+          <ContextMenu key={snippet.id}>
+            <ContextMenuTrigger
+              render={<div className="flex h-14 items-center" />}
+            >
+              <SnippetListItem
+                snippet={snippet}
+                snippetId={`snippet-${snippet.id}`}
+                isSelected={selectedId === snippet.id && !isCreating}
+                onClick={() => onSelect(snippet.id)}
+              />
+            </ContextMenuTrigger>
+            <ContextMenuContent data-testid="snippet-list-context-menu">
+              <ContextMenuItem
+                data-testid="snippet-list-copy-markdown"
+                onClick={() =>
+                  void navigator.clipboard.writeText(snippet.content)
+                }
+              >
+                {i18n.t("snippetEditor.copyMarkdown")}
+              </ContextMenuItem>
+              <ContextMenuItem
+                data-testid="snippet-list-copy-plain-text"
+                onClick={() =>
+                  void navigator.clipboard.writeText(
+                    stripInlineMarkdownMarks(snippet.content)
+                  )
+                }
+              >
+                {i18n.t("snippetEditor.copyPlainText")}
+              </ContextMenuItem>
+              <ContextMenuItem
+                data-testid="snippet-list-copy-shortcut"
+                disabled={!snippet.shortcut}
+                onClick={() =>
+                  void navigator.clipboard.writeText(snippet.shortcut)
+                }
+              >
+                {i18n.t("snippetEditor.copyShortcut")}
+              </ContextMenuItem>
+              <ContextMenuSeparator />
+              <ContextMenuItem
+                data-testid="snippet-list-duplicate"
+                onClick={() => void onDuplicate(snippet)}
+              >
+                {i18n.t("snippetEditor.duplicateTooltip")}
+              </ContextMenuItem>
+              <ContextMenuSeparator />
+              <ContextMenuItem
+                data-testid="snippet-list-delete"
+                variant="destructive"
+                onClick={() => void onDelete(snippet.id)}
+              >
+                {i18n.t("snippetDetail.deleteSnippet")}
+              </ContextMenuItem>
+            </ContextMenuContent>
+          </ContextMenu>
         ))}
         <div style={{ height: range.paddingBottom }} />
       </div>

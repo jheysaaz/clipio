@@ -80,6 +80,9 @@ snippetEditor:
   shortcutError: El atajo no puede contener espacios
   shortcutErrorCharacters: "Carácter no admitido: $1. Usa letras, números, puntos, guiones o guiones bajos."
   duplicateTooltip: Duplicar fragmento
+  copyMarkdown: Copiar como Markdown
+  copyPlainText: Copiar como texto sin formato
+  copyShortcut: Copiar atajo
   shortcutErrorDuplicate: 'El atajo "$1" ya está en uso en "$2". Elige otro atajo.'
   shortcutErrorPrefix: 'El atajo "$1" entra en conflicto con "$2" — uno puede impedir que el otro se expanda.'
   content: Contenido del fragmento

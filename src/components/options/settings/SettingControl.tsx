@@ -14,6 +14,8 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Slider } from "@/components/ui/slider";
 import { Input } from "@/components/ui/input";
+import { Radio as RadioPrimitive } from "@base-ui/react/radio";
+import { RadioGroup as RadioGroupPrimitive } from "@base-ui/react/radio-group";
 import {
   Select,
   SelectContent,
@@ -286,40 +288,33 @@ function Control({
       const options = entry.options ?? [];
       const current = typeof value === "string" ? value : "";
       return (
-        <div
-          role="radiogroup"
+        <RadioGroupPrimitive
           aria-label={i18n.t(entry.titleKey)}
           data-testid={`${entry.testId}-segment`}
+          value={current}
+          onValueChange={(next) => {
+            if (typeof next === "string") onChange(next);
+          }}
+          disabled={!loaded}
           className="inline-flex h-8 items-center gap-0.5 rounded-lg bg-muted p-0.5"
         >
-          {options.map((opt) => {
-            const selected = opt.value === current;
-            return (
-              <button
-                key={opt.value}
-                type="button"
-                role="radio"
-                aria-checked={selected}
-                aria-label={i18n.t(opt.labelKey)}
-                title={i18n.t(opt.labelKey)}
-                data-testid={`${entry.testId}-${opt.value}`}
-                disabled={!loaded}
-                onClick={() => onChange(opt.value)}
-                className={
-                  selected
-                    ? "flex size-7 items-center justify-center rounded-md bg-background text-foreground shadow-sm"
-                    : "flex size-7 items-center justify-center rounded-md text-muted-foreground hover:text-foreground"
-                }
-              >
-                {opt.icon ? (
-                  <Icon icon={opt.icon} size="md" />
-                ) : (
-                  i18n.t(opt.labelKey)
-                )}
-              </button>
-            );
-          })}
-        </div>
+          {options.map((opt) => (
+            <RadioPrimitive.Root
+              key={opt.value}
+              value={opt.value}
+              aria-label={i18n.t(opt.labelKey)}
+              title={i18n.t(opt.labelKey)}
+              data-testid={`${entry.testId}-${opt.value}`}
+              className="flex size-7 items-center justify-center rounded-md text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 data-checked:bg-background data-checked:text-foreground data-checked:shadow-sm data-disabled:pointer-events-none data-disabled:opacity-50"
+            >
+              {opt.icon ? (
+                <Icon icon={opt.icon} size="md" />
+              ) : (
+                i18n.t(opt.labelKey)
+              )}
+            </RadioPrimitive.Root>
+          ))}
+        </RadioGroupPrimitive>
       );
     }
 

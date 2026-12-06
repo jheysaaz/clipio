@@ -25,6 +25,13 @@ import { useFeedback } from "@/components/feedback/FeedbackProvider";
 import { useControlConfirmation } from "@/components/feedback/use-control-confirmation";
 import { Icon } from "@/components/ui/icon";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { InlineAction } from "@/components/ui/inline-action";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -79,6 +86,7 @@ import {
 import { i18n } from "#i18n";
 import { captureError } from "@/lib/sentry";
 import { copyMarkdownAsRichText } from "@/lib/copy-markdown-as-rich-text";
+import { stripInlineMarkdownMarks as stripEditorInlineMarkdown } from "@/lib/markdown";
 
 /** Saving is quiet until it lasts long enough for a user to notice. */
 const SAVING_VISIBLE_DELAY_MS = 400;
@@ -240,7 +248,6 @@ export default function SnippetEditor({
   const tagMoreMeasureRef = useRef<HTMLSpanElement>(null);
   const tagPopoverRef = useRef<HTMLDivElement>(null);
   const editorRef = useRef<RichTextEditorRef>(null);
-  const menuRef = useRef<HTMLDivElement>(null);
   const fieldsRef = useRef<EditorFields>(fields);
   const changedRef = useRef(false);
   // Undo/redo already queue a restore. The restored fields can differ from the
@@ -591,22 +598,6 @@ export default function SnippetEditor({
 
   useEffect(() => clearSavedTimers, [clearSavedTimers]);
 
-  useEffect(() => {
-    if (!menuOpen) return;
-    const closeOnOutsideClick = (event: MouseEvent) => {
-      if (!menuRef.current?.contains(event.target as Node)) setMenuOpen(false);
-    };
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setMenuOpen(false);
-    };
-    document.addEventListener("mousedown", closeOnOutsideClick);
-    document.addEventListener("keydown", closeOnEscape);
-    return () => {
-      document.removeEventListener("mousedown", closeOnOutsideClick);
-      document.removeEventListener("keydown", closeOnEscape);
-    };
-  }, [menuOpen]);
-
   // Measure against a hidden copy of the chips: hiding a chip with display:none
   // would make its own width unmeasurable, which breaks the next resize.
   useLayoutEffect(() => {
@@ -758,6 +749,36 @@ export default function SnippetEditor({
       captureError(err, { action: "copy.snippet", snippetId: snippet.id });
       setActionError(i18n.t("snippetDetail.errors.failedToCopy"));
     }
+  };
+
+  const copyText = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      showCopied();
+      announce(i18n.t("snippetDetail.copiedLabel"), {
+        key: "copied",
+        throttleMs: 2000,
+      });
+    } catch (err) {
+      resetCopied();
+      captureError(err, { action: "copy.snippet", snippetId: snippet.id });
+      setActionError(i18n.t("snippetDetail.errors.failedToCopy"));
+    }
+  };
+
+  const handleCopyMarkdown = async () => {
+    setMenuOpen(false);
+    await copyText(fields.content);
+  };
+
+  const handleCopyPlainText = async () => {
+    setMenuOpen(false);
+    await copyText(stripEditorInlineMarkdown(fields.content));
+  };
+
+  const handleCopyShortcut = async () => {
+    setMenuOpen(false);
+    await copyText(fields.shortcut);
   };
 
   const handleDelete = async () => {
@@ -1136,58 +1157,77 @@ export default function SnippetEditor({
           {copied && <span>{i18n.t("snippetDetail.copiedLabel")}</span>}
         </Button>
 
-        <div className="relative" ref={menuRef}>
-          <Button
-            variant="ghost"
-            size="icon"
-            data-testid="snippet-more"
-            onClick={() => setMenuOpen((open) => !open)}
-            disabled={isDraft}
-            className="text-muted-foreground size-8"
-            title={i18n.t("snippetEditor.moreTooltip")}
-            aria-label={i18n.t("snippetEditor.more")}
-            aria-haspopup="menu"
-            aria-expanded={menuOpen}
+        <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
+          <DropdownMenuTrigger
+            render={
+              <Button
+                variant="ghost"
+                size="icon"
+                data-testid="snippet-more"
+                disabled={isDraft}
+                className="text-muted-foreground size-8"
+                title={i18n.t("snippetEditor.moreTooltip")}
+                aria-label={i18n.t("snippetEditor.more")}
+              />
+            }
           >
             <Icon icon={MoreHorizontal} size="lg" stroke="emphasis" />
-          </Button>
-          {menuOpen && (
-            <div
-              role="menu"
-              data-testid="snippet-more-menu"
-              className="absolute right-0 top-full z-20 mt-1 w-44 rounded-md border border-border bg-popover p-1 shadow-md"
+          </DropdownMenuTrigger>
+          <DropdownMenuContent
+            align="end"
+            sideOffset={4}
+            data-testid="snippet-more-menu"
+            className="w-44"
+          >
+            <DropdownMenuItem
+              data-testid="snippet-copy-markdown"
+              onClick={() => void handleCopyMarkdown()}
+              disabled={isDraft}
             >
-              <Button
-                variant="ghost"
-                role="menuitem"
-                size="sm"
-                data-testid="snippet-duplicate"
-                onClick={() => void handleDuplicate()}
-                disabled={isDraft || !onDuplicate}
-                className="w-full justify-start"
-                title={i18n.t("snippetEditor.duplicateTooltip")}
-                aria-label={i18n.t("snippetEditor.duplicateTooltip")}
-              >
-                <Icon icon={CopyPlus} stroke="emphasis" />
-                {i18n.t("snippetEditor.duplicateTooltip")}
-              </Button>
-              <Button
-                variant="ghost"
-                role="menuitem"
-                size="sm"
-                data-testid="snippet-delete"
-                onClick={() => void handleDelete()}
-                disabled={isDeleting}
-                className="w-full justify-start text-destructive"
-                title={i18n.t("snippetEditor.deleteTooltip")}
-                aria-label={i18n.t("snippetDetail.deleteSnippet")}
-              >
-                <Icon icon={Trash2} stroke="emphasis" />
-                {i18n.t("snippetDetail.deleteSnippet")}
-              </Button>
-            </div>
-          )}
-        </div>
+              <Icon icon={Copy} stroke="emphasis" />
+              {i18n.t("snippetEditor.copyMarkdown")}
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              data-testid="snippet-copy-plain-text"
+              onClick={() => void handleCopyPlainText()}
+              disabled={isDraft}
+            >
+              <Icon icon={Copy} stroke="emphasis" />
+              {i18n.t("snippetEditor.copyPlainText")}
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              data-testid="snippet-copy-shortcut"
+              onClick={() => void handleCopyShortcut()}
+              disabled={isDraft || !fields.shortcut}
+            >
+              <Icon icon={Copy} stroke="emphasis" />
+              {i18n.t("snippetEditor.copyShortcut")}
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              data-testid="snippet-duplicate"
+              onClick={() => void handleDuplicate()}
+              disabled={isDraft || !onDuplicate}
+              title={i18n.t("snippetEditor.duplicateTooltip")}
+              aria-label={i18n.t("snippetEditor.duplicateTooltip")}
+            >
+              <Icon icon={CopyPlus} stroke="emphasis" />
+              {i18n.t("snippetEditor.duplicateTooltip")}
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              data-testid="snippet-delete"
+              variant="destructive"
+              onClick={() => void handleDelete()}
+              disabled={isDeleting}
+              title={i18n.t("snippetEditor.deleteTooltip")}
+              aria-label={i18n.t("snippetDetail.deleteSnippet")}
+            >
+              <Icon icon={Trash2} stroke="emphasis" />
+              {i18n.t("snippetDetail.deleteSnippet")}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
 
       <InlineError

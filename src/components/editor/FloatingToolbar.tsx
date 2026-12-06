@@ -11,10 +11,14 @@ import {
   Film,
   X,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { Input } from "@/components/ui/input";
-import { Separator } from "@/components/ui/separator";
+import {
+  Toolbar,
+  ToolbarButton,
+  ToolbarGroup,
+  ToolbarSeparator,
+} from "@/components/ui/toolbar";
 import { SiteFavicon } from "@/components/options/SiteFavicon";
 import { normalizeEditorLinkUrl } from "@/lib/editor-link";
 import { cn } from "@/lib/utils";
@@ -189,14 +193,11 @@ export function FloatingToolbar({
   if (hidden) return null;
 
   return (
-    <div
-      ref={ref}
+    <Toolbar
+      ref={ref as React.Ref<HTMLDivElement>}
       {...props}
-      role="toolbar"
       aria-label={i18n.t("editor.toolbar.label")}
-      className={cn(
-        "flex items-center gap-0.5 p-1 rounded-lg border border-border bg-popover shadow-lg z-50"
-      )}
+      className={cn("z-50")}
     >
       {showLinkInput ? (
         <div className="flex items-center gap-1 px-1" data-testid="link-form">
@@ -228,15 +229,12 @@ export function FloatingToolbar({
             placeholder={i18n.t("editor.toolbar.textPlaceholder")}
             className="h-6 w-24 min-w-0 rounded border border-border bg-transparent px-1.5 py-0 text-xs outline-none focus:border-indigo-500 focus-visible:border-indigo-500 focus-visible:ring-0 md:text-xs dark:bg-transparent dark:focus:border-indigo-400 dark:focus-visible:border-indigo-400 text-foreground placeholder:text-muted-foreground"
           />
-          <Button
+          <ToolbarButton
             data-testid="link-confirm"
-            variant="ghost"
-            size="icon"
-            className="h-6 w-6"
             onClick={handleConfirmLink}
             title={i18n.t("editor.toolbar.confirmLink")}
             aria-label={i18n.t("editor.toolbar.confirmLink")}
-            type="button"
+            className="size-6"
           >
             <Icon
               icon={Link}
@@ -244,87 +242,75 @@ export function FloatingToolbar({
               stroke="emphasis"
               className="text-indigo-600 dark:text-indigo-400"
             />
-          </Button>
-          <Button
+          </ToolbarButton>
+          <ToolbarButton
             data-testid="link-cancel"
-            variant="ghost"
-            size="icon"
-            className="h-6 w-6"
             onClick={cancelLinkForm}
             title={i18n.t("common.cancel")}
             aria-label={i18n.t("common.cancel")}
-            type="button"
+            className="size-6"
           >
             <Icon icon={X} size="sm" stroke="emphasis" />
-          </Button>
+          </ToolbarButton>
         </div>
       ) : (
         <>
-          <Button
-            variant="ghost"
-            size="icon"
-            className={cn("h-7 w-7", isBoldActive && "bg-accent")}
-            onClick={() => handleToggleMark("bold")}
-            title={i18n.t("editor.toolbar.bold")}
-            aria-label={i18n.t("editor.toolbar.bold")}
-            aria-pressed={isBoldActive}
-            type="button"
-          >
-            <Icon icon={Bold} stroke="emphasis" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            className={cn("h-7 w-7", isItalicActive && "bg-accent")}
-            onClick={() => handleToggleMark("italic")}
-            title={i18n.t("editor.toolbar.italic")}
-            aria-label={i18n.t("editor.toolbar.italic")}
-            aria-pressed={isItalicActive}
-            type="button"
-          >
-            <Icon icon={Italic} stroke="emphasis" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            className={cn("h-7 w-7", isUnderlineActive && "bg-accent")}
-            onClick={() => handleToggleMark("underline")}
-            title={i18n.t("editor.toolbar.underline")}
-            aria-label={i18n.t("editor.toolbar.underline")}
-            aria-pressed={isUnderlineActive}
-            type="button"
-          >
-            <Icon icon={Underline} stroke="emphasis" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            className={cn("h-7 w-7", isStrikethroughActive && "bg-accent")}
-            onClick={() => handleToggleMark("strikethrough")}
-            title={i18n.t("editor.toolbar.strikethrough")}
-            aria-label={i18n.t("editor.toolbar.strikethrough")}
-            aria-pressed={isStrikethroughActive}
-            type="button"
-          >
-            <Icon icon={Strikethrough} stroke="emphasis" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            className={cn("h-7 w-7", isCodeActive && "bg-accent")}
-            onClick={() => handleToggleMark("code")}
-            title={i18n.t("editor.toolbar.code")}
-            aria-label={i18n.t("editor.toolbar.code")}
-            aria-pressed={isCodeActive}
-            type="button"
-          >
-            <Icon icon={Code} stroke="emphasis" />
-          </Button>
-          <Separator orientation="vertical" className="mx-0.5 h-4" />
-          <Button
-            variant="ghost"
-            size="icon"
-            className={cn("h-7 w-7", isLinkActive && "bg-accent")}
+          <ToolbarGroup aria-label={i18n.t("editor.toolbar.label")}>
+            <ToolbarButton
+              data-testid="toolbar-bold"
+              className={cn(isBoldActive && "bg-accent")}
+              onClick={() => handleToggleMark("bold")}
+              title={i18n.t("editor.toolbar.bold")}
+              aria-label={i18n.t("editor.toolbar.bold")}
+              aria-pressed={isBoldActive}
+            >
+              <Icon icon={Bold} stroke="emphasis" />
+            </ToolbarButton>
+            <ToolbarButton
+              data-testid="toolbar-italic"
+              className={cn(isItalicActive && "bg-accent")}
+              onClick={() => handleToggleMark("italic")}
+              title={i18n.t("editor.toolbar.italic")}
+              aria-label={i18n.t("editor.toolbar.italic")}
+              aria-pressed={isItalicActive}
+            >
+              <Icon icon={Italic} stroke="emphasis" />
+            </ToolbarButton>
+            <ToolbarButton
+              data-testid="toolbar-underline"
+              className={cn(isUnderlineActive && "bg-accent")}
+              onClick={() => handleToggleMark("underline")}
+              title={i18n.t("editor.toolbar.underline")}
+              aria-label={i18n.t("editor.toolbar.underline")}
+              aria-pressed={isUnderlineActive}
+            >
+              <Icon icon={Underline} stroke="emphasis" />
+            </ToolbarButton>
+            <ToolbarButton
+              data-testid="toolbar-strikethrough"
+              className={cn(isStrikethroughActive && "bg-accent")}
+              onClick={() => handleToggleMark("strikethrough")}
+              title={i18n.t("editor.toolbar.strikethrough")}
+              aria-label={i18n.t("editor.toolbar.strikethrough")}
+              aria-pressed={isStrikethroughActive}
+            >
+              <Icon icon={Strikethrough} stroke="emphasis" />
+            </ToolbarButton>
+            <ToolbarButton
+              data-testid="toolbar-code"
+              className={cn(isCodeActive && "bg-accent")}
+              onClick={() => handleToggleMark("code")}
+              title={i18n.t("editor.toolbar.code")}
+              aria-label={i18n.t("editor.toolbar.code")}
+              aria-pressed={isCodeActive}
+            >
+              <Icon icon={Code} stroke="emphasis" />
+            </ToolbarButton>
+          </ToolbarGroup>
+          <ToolbarSeparator />
+          <ToolbarButton
+            data-testid="toolbar-link"
+            className={cn(isLinkActive && "bg-accent")}
             onClick={handleInsertLink}
             title={
               isLinkActive
@@ -337,45 +323,36 @@ export function FloatingToolbar({
                 : i18n.t("editor.toolbar.insertLink")
             }
             aria-pressed={isLinkActive}
-            type="button"
           >
             {isLinkActive ? (
               <Icon icon={Unlink} stroke="emphasis" />
             ) : (
               <Icon icon={Link} stroke="emphasis" />
             )}
-          </Button>
-          {(onInsertImage || onInsertGif) && (
-            <Separator orientation="vertical" className="mx-0.5 h-4" />
-          )}
+          </ToolbarButton>
+          {(onInsertImage || onInsertGif) && <ToolbarSeparator />}
           {onInsertImage && (
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-7 w-7"
+            <ToolbarButton
+              data-testid="toolbar-image"
               onClick={onInsertImage}
               title={i18n.t("editor.toolbar.insertImage")}
               aria-label={i18n.t("editor.toolbar.insertImage")}
-              type="button"
             >
               <Icon icon={ImageIcon} stroke="emphasis" />
-            </Button>
+            </ToolbarButton>
           )}
           {onInsertGif && (
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-7 w-7"
+            <ToolbarButton
+              data-testid="toolbar-gif"
               onClick={onInsertGif}
               title={i18n.t("editor.toolbar.insertGif")}
               aria-label={i18n.t("editor.toolbar.insertGif")}
-              type="button"
             >
               <Icon icon={Film} stroke="emphasis" />
-            </Button>
+            </ToolbarButton>
           )}
         </>
       )}
-    </div>
+    </Toolbar>
   );
 }

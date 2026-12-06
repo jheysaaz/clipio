@@ -1150,6 +1150,15 @@ export default function Dashboard() {
                   if (isCreating) setDraftSnippet({ ...EMPTY_DRAFT });
                   selectSnippet(id);
                 }}
+                onDuplicate={(snippet) =>
+                  void handleDuplicateSnippet({
+                    label: snippet.label,
+                    content: snippet.content,
+                    shortcut: snippet.shortcut,
+                    tags: snippet.tags ?? [],
+                  })
+                }
+                onDelete={(id) => void handleDeleteSnippet(id)}
               />
             )}
 
